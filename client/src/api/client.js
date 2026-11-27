@@ -1,0 +1,21 @@
+export async function api(path, { method = 'GET', body } = {}) {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) {
+    const fields = Object.entries(data?.details?.fieldErrors ?? {})
+      .map(([key, messages]) => `${key}: ${messages.join(', ')}`)
+      .join('; ');
+    const error = new Error(
+      [data?.error ?? `Request failed (${res.status})`, fields]
+        .filter(Boolean)
+        .join(' — '),
+    );
+    error.status = res.status;
+    throw error;
+  }
+  return data;
+}

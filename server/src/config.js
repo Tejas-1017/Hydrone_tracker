@@ -3,11 +3,26 @@ const { z } = require('zod');
 
 require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true });
 
-// Only validate what the current phase uses; later phases extend this schema.
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
   MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27017/project-tracker'),
+  CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
+  JWT_SECRET: z
+    .string()
+    .min(32, 'JWT_SECRET must be at least 32 characters (see .env.example)'),
+  JWT_EXPIRES_IN: z.string().default('7d'),
+  LLM_API_KEY: z.string().default(''),
+  LLM_MODEL: z.string().default('claude-sonnet-5'),
+  SMTP_HOST: z.string().default(''),
+  SMTP_PORT: z.coerce.number().default(587),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASS: z.string().default(''),
+  MAIL_FROM: z.string().default(''),
 });
 
-module.exports = schema.parse(process.env);
+const env = { ...process.env };
+// Tests need no .env file.
+if (env.NODE_ENV === 'test') env.JWT_SECRET ||= 'test-only-secret-'.repeat(3);
+
+module.exports = schema.parse(env);

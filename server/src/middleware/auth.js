@@ -1,0 +1,53 @@
+const jwt = require('jsonwebtoken');
+const config = require('../config');
+const User = require('../models/User');
+const ProjectMember = require('../models/ProjectMember');
+const { HttpError, objectId } = require('../services/http');
+
+const COOKIE = 'token';
+
+async function requireAuth(req, res, next) {
+  const token = req.cookies?.[COOKIE];
+  if (!token) throw new HttpError(401, 'Not signed in');
+  let payload;
+  try {
+    payload = jwt.verify(token, config.JWT_SECRET, { algorithms: ['HS256'] });
+  } catch {
+    throw new HttpError(401, 'Session is invalid or expired');
+  }
+  // Load fresh so role changes and deletions apply immediately.
+  const user = await User.findById(payload.sub);
+  if (!user) throw new HttpError(401, 'Not signed in');
+  req.user = user;
+  next();
+}
+
+const requireGlobalRole =
+  (...roles) =>
+  (req, res, next) => {
+    if (!req.user) throw new HttpError(401, 'Not signed in');
+    if (!roles.includes(req.user.globalRole)) throw new HttpError(403, 'Forbidden');
+    next();
+  };
+
+/**
+ * Requires membership of req.params.projectId with one of `roles`.
+ * `adminCanView` lets a global admin through for read-only routes; admins never
+ * gain write or signing rights this way.
+ */
+const requireProjectRole =
+  (roles, { adminCanView = false } = {}) =>
+  async (req, res, next) => {
+    if (!req.user) throw new HttpError(401, 'Not signed in');
+    const { projectId } = req.params;
+    if (!objectId.safeParse(projectId).success) throw new HttpError(404, 'Not found');
+    const membership = await ProjectMember.findOne({ projectId, userId: req.user._id });
+    const asAdmin = adminCanView && req.user.globalRole === 'admin';
+    if (!asAdmin && !(membership && roles.includes(membership.projectRole))) {
+      throw new HttpError(403, 'Forbidden');
+    }
+    req.membership = membership;
+    next();
+  };
+
+module.exports = { COOKIE, requireAuth, requireGlobalRole, requireProjectRole };
