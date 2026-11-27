@@ -11,6 +11,8 @@ Object.assign(process.env, {
   CLIENT_ORIGIN: 'http://localhost:5173',
   JWT_SECRET: randomBytes(32).toString('hex'),
   LLM_OFFLINE: '1',
+  API_URL: 'http://127.0.0.1:4000',
+  NEXT_TELEMETRY_DISABLED: '1',
   SMTP_HOST: '',
 });
 
@@ -36,20 +38,20 @@ async function main() {
   startJobs();
 
   const client = path.join(__dirname, '..', '..', 'client');
-  const vite = path.join(
-    path.dirname(require.resolve('vite/package.json')),
-    'bin',
-    'vite.js',
-  );
-  const web = spawn(process.execPath, [vite, '--strictPort'], {
+  const next = require.resolve('next/dist/bin/next', { paths: [client] });
+  const web = spawn(process.execPath, [next, 'dev', '-H', 'localhost', '-p', '5173'], {
     cwd: client,
     stdio: 'inherit',
+    // Lets the sign-in page offer one-click demo accounts.
+    env: { ...process.env, NEXT_PUBLIC_DEMO_PASSWORD: PASSWORD },
   });
 
   console.log('\nDemo ready: open http://localhost:5173');
   console.log(`Password for every account: ${PASSWORD}`);
   for (const a of ACCOUNTS) console.log(`  ${a.email.padEnd(22)} ${a.about}`);
-  console.log('Walkthrough: DEMO.md. Press Ctrl+C to stop.\n');
+  console.log(
+    'The first visit to each page takes a few seconds to build.\nWalkthrough: DEMO.md. Press Ctrl+C to stop.\n',
+  );
 
   let stopping = false;
   const stop = async (code = 0) => {

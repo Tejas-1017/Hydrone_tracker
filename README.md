@@ -34,7 +34,7 @@ npm run seed -w server
 
 ```sh
 npm run dev:server   # http://localhost:4000/api/health
-npm run dev:client   # http://localhost:5173 (proxies /api to the server)
+npm run dev:client   # Next.js on http://localhost:5173 (passes /api to the server)
 ```
 
 Scheduled jobs run inside the server at startup and every 15 minutes. They are
@@ -48,6 +48,12 @@ npm run lint
 npm run format:check
 npm run build -w client
 ```
+
+## Front end
+
+Next.js (App Router, JavaScript) with shadcn/ui components in
+`client/components/ui`. Add more with `npx shadcn@latest add <name>` from
+`client/`. This replaced the React and Vite front end named in `build.md`.
 
 ## Design notes
 

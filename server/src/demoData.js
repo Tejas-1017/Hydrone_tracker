@@ -70,11 +70,11 @@ async function seedDemo(passwordHash) {
   }
 
   // 1. A draft, ready to edit and send for sign-off.
-  await create('Battery swap station (draft)', 'Design a field battery swap station.');
+  await create('Battery swap station', 'Design a field battery swap station.');
 
   // 2. Waiting on one signature: sign in as the approver to lock it.
   const pending = await create(
-    'Flight log analyser (awaiting signature)',
+    'Flight log analyser',
     'Parse flight logs and flag unusual motor temperatures.',
   );
   await signing.requestSignoff(pending._id);
@@ -84,7 +84,7 @@ async function seedDemo(passwordHash) {
   // 3. Active for 13 days: week 1 is finished, week 2 is tomorrow.
   clock.advanceDays(-13);
   const active = await create(
-    'Survey drone payload (active)',
+    'Survey drone payload',
     'Integrate a mapping camera on the survey drone and complete field tests.',
   );
   await signing.requestSignoff(active._id);
