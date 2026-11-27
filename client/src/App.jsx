@@ -6,6 +6,7 @@ import Layout from './components/Layout.jsx';
 import Login from './pages/Login.jsx';
 import Home from './pages/Home.jsx';
 import Admin from './pages/Admin.jsx';
+import Project from './pages/Project.jsx';
 
 export default function App() {
   // undefined = still checking, null = signed out
@@ -27,6 +28,7 @@ export default function App() {
         <Route element={user ? <Layout /> : <Navigate to="/login" replace />}>
           <Route path="/" element={<Home />} />
           <Route path="/admin" element={<Admin />} />
+          <Route path="/projects/:projectId" element={<Project />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
