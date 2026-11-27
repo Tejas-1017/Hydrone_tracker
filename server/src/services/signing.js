@@ -8,6 +8,7 @@ const { HttpError, objectId } = require('./http');
 const { withProjectLock } = require('./projectLock');
 const projects = require('./projects');
 const lifecycle = require('./lifecycle');
+const audit = require('./audit');
 const clock = require('./clock');
 
 const signSchema = z.discriminatedUnion('type', [
@@ -213,7 +214,11 @@ async function sign(project, user, input, ip) {
       duplicate ? 'You have already signed' : 'The document changed. Reload it.',
     );
   }
-  if (updated.status === 'active') await lifecycle.onActivated(updated._id);
+  await audit.record(userId, 'signature.sign', project._id);
+  if (updated.status === 'active') {
+    await audit.record(userId, 'project.lock', project._id);
+    await lifecycle.onActivated(updated._id);
+  }
   return updated;
 }
 

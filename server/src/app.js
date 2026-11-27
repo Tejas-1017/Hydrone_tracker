@@ -1,23 +1,41 @@
 const express = require('express');
 const cookieParser = require('cookie-parser');
+const helmet = require('helmet');
+const config = require('./config');
 const healthRouter = require('./routes/health');
 const authRouter = require('./routes/auth');
 const usersRouter = require('./routes/users');
 const projectsRouter = require('./routes/projects');
 const signingRouter = require('./routes/signing');
 const meetingsRouter = require('./routes/meetings');
+const recordsRouter = require('./routes/records');
 const { requireAuth } = require('./middleware/auth');
+const { sanitizeInput, checkOrigin, limiter } = require('./middleware/security');
 const { errorHandler } = require('./services/http');
 
-function createApp() {
+// Rate limits are off in tests unless a test asks for them.
+function createApp({ rateLimits = config.NODE_ENV !== 'test' } = {}) {
   const app = express();
+  app.use(helmet());
+  if (rateLimits) {
+    app.use('/api', limiter(1000));
+    app.use(['/api/auth/login', '/api/auth/register'], limiter(20));
+  }
+  app.use(checkOrigin);
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
+  app.use(sanitizeInput);
   app.use('/api/health', healthRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/users', usersRouter);
   app.use('/api/projects', projectsRouter);
-  app.use('/api/projects/:projectId', requireAuth, signingRouter, meetingsRouter);
+  app.use(
+    '/api/projects/:projectId',
+    requireAuth,
+    signingRouter,
+    meetingsRouter,
+    recordsRouter,
+  );
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
   app.use(errorHandler);
   return app;
