@@ -1,20 +1,26 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { Loading, useAction } from '@/components/shared';
+import { Menu } from 'lucide-react';
+import { Loading } from '@/components/shared';
+import { Sidebar } from '@/components/sidebar';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { AuthContext } from '@/lib/auth';
+import { loadWorkspace } from '@/lib/todos';
+import { WorkspaceContext } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 
 export default function AppLayout({ children }) {
   const router = useRouter();
   const pathname = usePathname();
   const [user, setUser] = useState(null);
+  const [workspace, setWorkspace] = useState(null);
   const [error, setError] = useState('');
-  const action = useAction();
+  // The path on which the phone menu was opened; navigating closes it.
+  const [menuPath, setMenuPath] = useState(null);
+  const menuOpen = menuPath === pathname;
 
   // The server enforces access; this only sends signed-out visitors to sign in.
   useEffect(() => {
@@ -26,61 +32,76 @@ export default function AppLayout({ children }) {
       });
   }, [router]);
 
-  if (!user) {
+  const refresh = useCallback(() => {
+    if (!user) return;
+    loadWorkspace(user)
+      .then((data) => {
+        setWorkspace(data);
+        setError('');
+      })
+      .catch((err) => setError(err.message));
+  }, [user]);
+
+  // Refresh counts on navigation, after any change and once a minute.
+  useEffect(() => {
+    refresh();
+  }, [refresh, pathname]);
+  useEffect(() => {
+    window.addEventListener('data-changed', refresh);
+    const timer = setInterval(() => !document.hidden && refresh(), 60_000);
+    return () => {
+      window.removeEventListener('data-changed', refresh);
+      clearInterval(timer);
+    };
+  }, [refresh]);
+
+  if (!user || !workspace) {
     return (
-      <main className="mx-auto max-w-4xl p-4">
+      <main className="mx-auto max-w-3xl p-6">
         <Loading error={error} />
       </main>
     );
   }
 
-  const links = [
-    ['/', 'Home'],
-    ['/help', 'How it works'],
-    ...(user.globalRole === 'admin' ? [['/admin', 'Access']] : []),
-  ];
+  // A project channel fills the whole area and scrolls its own parts.
+  const isChannel = /^\/projects\/[^/]+$/.test(pathname);
 
   return (
     <AuthContext.Provider value={{ user }}>
-      <header className="border-b bg-white">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-4 px-4 py-3">
-          <Link href="/" className="font-bold">
-            Project Tracker
-          </Link>
-          <nav className="flex gap-1">
-            {links.map(([href, label]) => (
-              <Button
-                key={href}
-                asChild
-                variant="ghost"
-                size="sm"
-                className={cn(pathname === href && 'bg-slate-100 font-semibold')}
-              >
-                <Link href={href}>{label}</Link>
+      <WorkspaceContext.Provider value={{ ...workspace, error, refresh }}>
+        <div className="flex h-dvh bg-white">
+          <div
+            className={cn(
+              'fixed inset-y-0 left-0 z-40 w-64 shrink-0 md:static md:block',
+              menuOpen ? 'block' : 'hidden',
+            )}
+          >
+            <Sidebar />
+          </div>
+          {menuOpen && (
+            <button
+              type="button"
+              aria-label="Close menu"
+              className="fixed inset-0 z-30 bg-black/40 md:hidden"
+              onClick={() => setMenuPath(null)}
+            />
+          )}
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex items-center gap-2 border-b p-2 md:hidden">
+              <Button variant="outline" size="sm" onClick={() => setMenuPath(pathname)}>
+                <Menu /> Menu
               </Button>
-            ))}
-          </nav>
-          <div className="ml-auto flex items-center gap-3 text-sm">
-            <span>
-              Signed in as <strong>{user.name}</strong>
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={action.busy}
-              onClick={() =>
-                action.run(async () => {
-                  await api('/auth/logout', { method: 'POST' });
-                  router.replace('/login');
-                })
-              }
-            >
-              Sign out
-            </Button>
+            </div>
+            <main key={pathname} className="min-h-0 flex-1 overflow-y-auto">
+              {isChannel ? (
+                children
+              ) : (
+                <div className="mx-auto max-w-3xl space-y-5 p-6">{children}</div>
+              )}
+            </main>
           </div>
         </div>
-      </header>
-      <main className="mx-auto max-w-4xl space-y-5 px-4 py-6">{children}</main>
+      </WorkspaceContext.Provider>
     </AuthContext.Provider>
   );
 }

@@ -1,22 +1,24 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { Download } from 'lucide-react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { ClipboardCheck, Download, Hash } from 'lucide-react';
+import { AssignTask } from '@/components/assign-task';
+import { Feed } from '@/components/feed';
 import {
   Confirm,
   ErrorNote,
   Field,
   Form,
   Loading,
-  NextStep,
   Status,
   Steps,
   useAction,
   useLoad,
 } from '@/components/shared';
 import { SignCard, SignatureList } from '@/components/signing';
+import { TaskRow } from '@/components/task-row';
 import { Team } from '@/components/team';
 import { Button } from '@/components/ui/button';
 import {
@@ -33,31 +35,18 @@ import { useAuth } from '@/lib/auth';
 import {
   PROJECT_STATUS,
   ROLES,
+  TASK_STATUS,
   formatDateTime,
   formatDay,
+  hasStarted,
   meetingStatus,
 } from '@/lib/labels';
+import { useWorkspace } from '@/lib/workspace';
 
 const STAGES = ['Write', 'Sign', 'Weekly work', 'Finished'];
 const STAGE_OF = { draft: 0, pending_signatures: 1, active: 2, completed: 4 };
 
-function nextStepText(project, isLead, mustSign) {
-  if (project.status === 'draft') {
-    return isLead
-      ? 'Check the text and add your team. When it is ready, send it for signing.'
-      : 'The lead is still writing this project.';
-  }
-  if (project.status === 'pending_signatures') {
-    const waiting = `Waiting for ${project.pendingSignerIds.length} signature(s). The project locks after the last one.`;
-    return mustSign ? `${waiting} Yours is one of them: sign below.` : waiting;
-  }
-  if (project.status === 'active') {
-    return 'The project is signed and locked. Open a meeting to check in, read the report or write minutes.';
-  }
-  return 'This project is finished. Everything stays available to read.';
-}
-
-function Overview({ project, isLead, onChange }) {
+function Agreement({ project, isLead, onChange }) {
   const base = `/projects/${project._id}`;
   const [editing, setEditing] = useState(false);
   const isDraft = project.status === 'draft';
@@ -136,154 +125,261 @@ function Overview({ project, isLead, onChange }) {
   );
 }
 
-function Meetings({ projectId }) {
-  const { data, error } = useLoad(
-    () => api(`/projects/${projectId}/meetings`),
-    [projectId],
-  );
-  if (!data) return <Loading error={error} />;
-  const nextId = data.meetings.find((m) => meetingStatus(m).label === 'Upcoming')?._id;
+function MeetingList({ projectId, meetings }) {
+  const nextId = meetings.find((m) => meetingStatus(m).label === 'Upcoming')?._id;
+  if (meetings.length === 0) {
+    return (
+      <p className="text-sm">
+        No meetings. They start 7 days after the last signature and stop at the deadline.
+      </p>
+    );
+  }
+  return meetings.map((m) => (
+    <Link
+      key={m._id}
+      href={`/projects/${projectId}/meetings/${m._id}`}
+      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white p-3 hover:border-primary"
+    >
+      <span>
+        <strong>Week {m.weekNumber}</strong>
+        <span className="ml-3 text-sm text-muted-foreground">
+          {formatDateTime(m.scheduledAt)}
+        </span>
+      </span>
+      <span className="flex gap-2">
+        {m._id === nextId && <Status label="Next" tone="info" />}
+        <Status {...meetingStatus(m)} />
+      </span>
+    </Link>
+  ));
+}
+
+function TaskBoard({ projectId, tasks, myRole, done }) {
+  const { user } = useAuth();
+  const [mineOnly, setMineOnly] = useState(false);
+  const shown = tasks.filter((t) => !mineOnly || t.assigneeId?._id === user.id);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Weekly meetings</CardTitle>
-        <CardDescription>
-          Pick a week to see its check-ins, report and minutes.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        <ErrorNote error={error} />
-        {data.meetings.length === 0 && (
-          <p className="text-sm">
-            No meetings. They start 7 days after the last signature and stop at the
-            deadline.
-          </p>
-        )}
-        {data.meetings.map((m) => (
-          <Link
-            key={m._id}
-            href={`/projects/${projectId}/meetings/${m._id}`}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white p-3 hover:border-primary"
+    <div className="space-y-4">
+      <div className="flex gap-2">
+        {[
+          [false, 'Everyone'],
+          [true, 'Only mine'],
+        ].map(([value, label]) => (
+          <Button
+            key={label}
+            size="sm"
+            variant={mineOnly === value ? 'default' : 'outline'}
+            aria-pressed={mineOnly === value}
+            onClick={() => setMineOnly(value)}
           >
-            <span>
-              <strong>Week {m.weekNumber}</strong>
-              <span className="ml-3 text-sm text-muted-foreground">
-                {formatDateTime(m.scheduledAt)}
-              </span>
-            </span>
-            <span className="flex gap-2">
-              {m._id === nextId && <Status label="Next" tone="info" />}
-              <Status {...meetingStatus(m)} />
-            </span>
-          </Link>
+            {label}
+          </Button>
         ))}
-      </CardContent>
-    </Card>
+      </div>
+      {shown.length === 0 && <p className="text-sm">No tasks yet.</p>}
+      {Object.entries(TASK_STATUS).map(([status, label]) => {
+        const group = shown.filter((t) => t.status === status);
+        if (!group.length) return null;
+        return (
+          <section key={status} className="space-y-2">
+            <h2 className="text-sm font-semibold">
+              {label} ({group.length})
+            </h2>
+            {group.map((task) => (
+              <TaskRow
+                key={task._id}
+                task={task}
+                projectId={projectId}
+                canEdit={
+                  !done &&
+                  Boolean(myRole) &&
+                  myRole !== 'viewer' &&
+                  (myRole === 'lead' || task.assigneeId?._id === user.id)
+                }
+                onChange={() => {}}
+              />
+            ))}
+          </section>
+        );
+      })}
+    </div>
   );
 }
 
-export default function ProjectPage() {
+function Channel() {
   const { projectId } = useParams();
+  const requested = useSearchParams().get('tab');
+  const router = useRouter();
   const { user } = useAuth();
+  const { tasks: myTasks } = useWorkspace();
   const base = `/projects/${projectId}`;
-  const { data, error, reload } = useLoad(() => api(base), [base]);
+  const { data, error, reload } = useLoad(async () => {
+    const [detail, meetings, actions] = await Promise.all([
+      api(base),
+      api(`${base}/meetings`),
+      api(`${base}/actions`),
+    ]);
+    return { ...detail, ...meetings, ...actions };
+    // `myTasks` changes after any task update, which reloads the task list.
+  }, [base, myTasks]);
   const action = useAction();
-  const [tab, setTab] = useState(null);
 
-  if (!data) return <Loading error={error} />;
-  const { project, members, myRole } = data;
-  const isLead = myRole === 'lead';
+  if (!data) {
+    return (
+      <div className="p-6">
+        <Loading error={error} />
+      </div>
+    );
+  }
+  const { project, members, myRole, meetings, actionItems } = data;
   const { status } = project;
-  const hasMeetings = project.signedVersions.length > 0;
+  const isLead = myRole === 'lead';
+  const isActive = status === 'active';
   const mustSign =
     status === 'pending_signatures' && project.pendingSignerIds.includes(user.id);
-  const current = tab ?? (status === 'active' ? 'meetings' : 'overview');
+  const canAssign = isActive && ['lead', 'member'].includes(myRole);
+  const next = meetings.find((m) => m.status === 'scheduled' && !hasStarted(m));
+  const hasMeetings = project.signedVersions.length > 0;
+
+  const defaultTab = ['draft', 'pending_signatures'].includes(status)
+    ? 'about'
+    : 'updates';
+  const allowed = ['updates', 'about', 'tasks', ...(hasMeetings ? ['meetings'] : [])];
+  const tab = allowed.includes(requested) ? requested : defaultTab;
+  const setTab = (value) => router.replace(`${base}?tab=${value}`, { scroll: false });
 
   const post = (path, success) =>
     action.run(async () => {
       await api(`${base}/${path}`, { method: 'POST' });
-      setTab(null);
       await reload();
     }, success);
 
-  let leadAction = null;
-  if (isLead && status === 'draft') {
-    leadAction = (
-      <Confirm
-        trigger={<Button disabled={action.busy}>Send for signing</Button>}
-        title="Send this project for signing?"
-        description="Editing the draft stops here. Any later change means everyone signs again."
-        confirmLabel="Send for signing"
-        onConfirm={() => post('request-signoff', 'Sent for signing')}
-      />
-    );
-  } else if (isLead && status === 'active') {
-    leadAction = (
-      <Confirm
-        trigger={
-          <Button variant="outline" disabled={action.busy}>
-            Mark project finished
-          </Button>
-        }
-        title="Mark this project finished?"
-        description="Future meetings are removed. This cannot be undone."
-        confirmLabel="Finish project"
-        onConfirm={() => post('complete', 'Project finished')}
-      />
-    );
+  let notice = null;
+  if (status === 'draft') {
+    notice = isLead
+      ? 'This is a draft. Check the text and team, then send it for signing.'
+      : 'The lead is still writing this project.';
+  } else if (status === 'pending_signatures') {
+    notice = mustSign
+      ? 'Your signature is needed. Read the agreement and sign it.'
+      : `Waiting for ${project.pendingSignerIds.length} signature(s).`;
   }
 
   return (
-    <>
-      <Link href="/" className="text-sm text-primary hover:underline">
-        ← All projects
-      </Link>
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold">{project.title}</h1>
+    <Tabs value={tab} onValueChange={setTab} className="flex h-full flex-col gap-0">
+      <header className="space-y-2 border-b px-6 pt-3 pb-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Hash className="size-5 text-muted-foreground" />
+          <h1 className="text-xl font-bold">{project.title}</h1>
           <Status {...PROJECT_STATUS[status]} />
+          <div className="ml-auto">
+            {canAssign && (
+              <AssignTask projectId={projectId} members={members} onAssigned={reload} />
+            )}
+          </div>
         </div>
         <p className="text-sm text-muted-foreground">
-          Your role: {myRole ? ROLES[myRole].label : 'Admin (read only)'}
+          You are the {myRole ? ROLES[myRole].label : 'admin (read only)'} · due{' '}
+          {formatDay(project.deadline)}
+          {next && ` · next meeting ${formatDateTime(next.scheduledAt)}`}
         </p>
-        <Steps steps={STAGES} current={STAGE_OF[status]} />
-      </div>
-      <NextStep action={leadAction}>{nextStepText(project, isLead, mustSign)}</NextStep>
-
-      <Tabs value={current} onValueChange={setTab} className="space-y-3">
+        {notice && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">
+            <span>{notice}</span>
+            {mustSign && tab !== 'about' && (
+              <Button size="sm" onClick={() => setTab('about')}>
+                Read and sign
+              </Button>
+            )}
+            {isLead && status === 'draft' && (
+              <Confirm
+                trigger={
+                  <Button size="sm" disabled={action.busy}>
+                    Send for signing
+                  </Button>
+                }
+                title="Send this project for signing?"
+                description="Editing the draft stops here. Any later change means everyone signs again."
+                confirmLabel="Send for signing"
+                onConfirm={() => post('request-signoff', 'Sent for signing')}
+              />
+            )}
+          </div>
+        )}
         <TabsList>
-          <TabsTrigger value="overview">Agreement</TabsTrigger>
+          <TabsTrigger value="updates">Updates</TabsTrigger>
+          <TabsTrigger value="tasks">
+            Tasks ({actionItems.filter((t) => t.status !== 'done').length})
+          </TabsTrigger>
           {hasMeetings && <TabsTrigger value="meetings">Meetings</TabsTrigger>}
-          <TabsTrigger value="team">Team ({members.length})</TabsTrigger>
-          {status !== 'draft' && <TabsTrigger value="signatures">Signatures</TabsTrigger>}
+          <TabsTrigger value="about">About</TabsTrigger>
         </TabsList>
-        <TabsContent value="overview" className="space-y-4">
-          <Overview project={project} isLead={isLead} onChange={reload} />
+        <ErrorNote error={error} />
+      </header>
+
+      <TabsContent value="updates" className="min-h-0 flex-1">
+        <Feed
+          projectId={projectId}
+          canPost={Boolean(myRole) && myRole !== 'viewer'}
+          actions={
+            isActive && next && ['lead', 'member'].includes(myRole) ? (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`${base}/meetings/${next._id}?tab=checkins`}>
+                  <ClipboardCheck /> Week {next.weekNumber} check-in
+                </Link>
+              </Button>
+            ) : null
+          }
+        />
+      </TabsContent>
+      <TabsContent value="tasks" className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+        <TaskBoard
+          projectId={projectId}
+          tasks={actionItems}
+          myRole={myRole}
+          done={status === 'completed'}
+        />
+      </TabsContent>
+      {hasMeetings && (
+        <TabsContent
+          value="meetings"
+          className="min-h-0 flex-1 space-y-2 overflow-y-auto px-6 py-4"
+        >
+          <MeetingList projectId={projectId} meetings={meetings} />
+        </TabsContent>
+      )}
+      <TabsContent value="about" className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+        <div className="max-w-3xl space-y-4">
+          <Steps steps={STAGES} current={STAGE_OF[status]} />
+          <Agreement project={project} isLead={isLead} onChange={reload} />
           {mustSign && (
-            <SignCard
-              key={project.documentHash}
-              project={project}
-              onSigned={async () => {
-                setTab(null);
-                await reload();
-              }}
+            <SignCard key={project.documentHash} project={project} onSigned={reload} />
+          )}
+          {status !== 'draft' && <SignatureList project={project} members={members} />}
+          <Team project={project} members={members} isLead={isLead} onChange={reload} />
+          {isLead && isActive && (
+            <Confirm
+              trigger={
+                <Button variant="outline" disabled={action.busy}>
+                  Mark project finished
+                </Button>
+              }
+              title="Mark this project finished?"
+              description="Future meetings are removed. This cannot be undone."
+              confirmLabel="Finish project"
+              onConfirm={() => post('complete', 'Project finished')}
             />
           )}
-        </TabsContent>
-        {hasMeetings && (
-          <TabsContent value="meetings">
-            <Meetings key={status} projectId={projectId} />
-          </TabsContent>
-        )}
-        <TabsContent value="team">
-          <Team project={project} members={members} isLead={isLead} onChange={reload} />
-        </TabsContent>
-        {status !== 'draft' && (
-          <TabsContent value="signatures">
-            <SignatureList project={project} members={members} />
-          </TabsContent>
-        )}
-      </Tabs>
-    </>
+        </div>
+      </TabsContent>
+    </Tabs>
+  );
+}
+
+export default function ProjectPage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <Channel />
+    </Suspense>
   );
 }

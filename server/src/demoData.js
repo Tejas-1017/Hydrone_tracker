@@ -6,6 +6,7 @@ const Meeting = require('./models/Meeting');
 const WeeklyCheckin = require('./models/WeeklyCheckin');
 const ActionItem = require('./models/ActionItem');
 const MeetingReport = require('./models/MeetingReport');
+const Message = require('./models/Message');
 const projects = require('./services/projects');
 const signing = require('./services/signing');
 const actions = require('./services/actions');
@@ -102,6 +103,9 @@ async function seedDemo(passwordHash) {
       assigneeId: assignee._id,
       dueDate: day(13 + dueOffset),
       status,
+      createdBy: lead._id,
+      assignedAt: clock.now(),
+      completedAt: status === 'done' ? clock.now() : null,
       meetingId: week1._id,
       meetingIds: [week1._id],
     });
@@ -120,6 +124,10 @@ async function seedDemo(passwordHash) {
       next,
       submittedAt: clock.now(),
     });
+
+  const say = (user, text) =>
+    Message.create({ projectId: active._id, userId: user._id, text, at: clock.now() });
+  await say(lead, 'Welcome! I have added the first tasks. Check your list.');
 
   clock.advanceDays(6); // the day before week 1
   await checkin(week1, member, 'Mount chosen and ordered', '', 'Bench test');
@@ -153,6 +161,8 @@ async function seedDemo(passwordHash) {
     'Waiting for the damping plate',
     'Finish the test',
   );
+  await say(member, 'The vibration test has started. I need the damping plate.');
+  await say(lead, 'I will chase the order today.');
   await actions.carryOver(active._id);
 }
 

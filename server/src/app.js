@@ -9,6 +9,7 @@ const projectsRouter = require('./routes/projects');
 const signingRouter = require('./routes/signing');
 const meetingsRouter = require('./routes/meetings');
 const recordsRouter = require('./routes/records');
+const feedRouter = require('./routes/feed');
 const { requireAuth } = require('./middleware/auth');
 const { sanitizeInput, checkOrigin, limiter } = require('./middleware/security');
 const { errorHandler } = require('./services/http');
@@ -18,7 +19,8 @@ function createApp({ rateLimits = config.NODE_ENV !== 'test' } = {}) {
   const app = express();
   app.use(helmet());
   if (rateLimits) {
-    app.use('/api', limiter(1000));
+    // Generous: behind the web app's proxy, all users share one address.
+    app.use('/api', limiter(5000));
     app.use(['/api/auth/login', '/api/auth/register'], limiter(20));
   }
   app.use(checkOrigin);
@@ -35,6 +37,7 @@ function createApp({ rateLimits = config.NODE_ENV !== 'test' } = {}) {
     signingRouter,
     meetingsRouter,
     recordsRouter,
+    feedRouter,
   );
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
   app.use(errorHandler);

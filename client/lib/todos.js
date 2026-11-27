@@ -10,6 +10,7 @@ async function projectTodos(summary, user) {
   const { project, myRole } = await api(base);
   if (!myRole) return [];
   const todo = (text, action, href, detail = project.title) => ({
+    projectId: summary._id,
     key: `${href}:${text}`,
     text,
     action,
@@ -20,12 +21,18 @@ async function projectTodos(summary, user) {
 
   if (project.status === 'pending_signatures') {
     return project.pendingSignerIds.includes(user.id)
-      ? [todo('Read and sign the project', 'Sign', base)]
+      ? [todo('Read and sign the project', 'Sign', `${base}?tab=about`)]
       : [];
   }
   if (project.status === 'draft') {
     return isLead
-      ? [todo('Finish the draft and send it for signing', 'Open draft', base)]
+      ? [
+          todo(
+            'Finish the draft and send it for signing',
+            'Open draft',
+            `${base}?tab=about`,
+          ),
+        ]
       : [];
   }
   if (project.status !== 'active') return [];
@@ -82,8 +89,23 @@ async function projectTodos(summary, user) {
   return list;
 }
 
-export async function loadDashboard(user) {
+async function myTasksIn(project, user) {
+  const { actionItems } = await api(`/projects/${project._id}/actions`);
+  return actionItems
+    .filter((t) => t.assigneeId?._id === user.id)
+    .map((t) => ({ ...t, project }));
+}
+
+/** Everything the sidebar, Home and My tasks need. */
+export async function loadWorkspace(user) {
   const { projects } = await api('/projects');
-  const todos = await Promise.all(projects.map((p) => projectTodos(p, user)));
-  return { projects, todos: todos.flat() };
+  const [todos, tasks] = await Promise.all([
+    Promise.all(projects.map((p) => projectTodos(p, user))),
+    Promise.all(projects.map((p) => myTasksIn(p, user))),
+  ]);
+  return {
+    projects,
+    todos: todos.flat(),
+    tasks: tasks.flat().sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
+  };
 }

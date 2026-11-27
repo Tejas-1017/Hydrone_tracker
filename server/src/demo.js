@@ -30,7 +30,7 @@ async function main() {
   await seedDemo(await bcrypt.hash(PASSWORD, 12));
   await runJobs(); // drafts the report for tomorrow's meeting
 
-  const server = createApp().listen(4000, '127.0.0.1');
+  const server = createApp({ rateLimits: false }).listen(4000, '127.0.0.1');
   await new Promise((resolve, reject) => {
     server.once('listening', resolve);
     server.once('error', reject);

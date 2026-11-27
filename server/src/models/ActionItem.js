@@ -13,6 +13,10 @@ const schema = new Schema(
     meetingId: { type: Schema.Types.ObjectId, ref: 'Meeting', default: null },
     meetingIds: [{ type: Schema.Types.ObjectId, ref: 'Meeting' }],
     carriedFromMeetingId: { type: Schema.Types.ObjectId, ref: 'Meeting', default: null },
+    // Who assigned it and when, and when it was finished (for the project feed).
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    assignedAt: Date,
+    completedAt: { type: Date, default: null },
     // Set for items created by minutes; makes that creation repeatable safely.
     sourceKey: { type: String },
   },

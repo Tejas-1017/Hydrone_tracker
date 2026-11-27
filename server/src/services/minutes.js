@@ -71,6 +71,8 @@ async function submitMinutes(meeting, user, input) {
       meetingId: next?._id ?? null,
       meetingIds: next ? [next._id] : [],
       sourceKey: `minutes:${meeting._id}:${i}`,
+      createdBy: user._id,
+      assignedAt: submittedAt,
     })),
   );
   minutes.actionItems = created.map((item) => item._id);

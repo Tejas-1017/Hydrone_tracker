@@ -15,8 +15,18 @@ MongoDB (several hundred MB). Ports 4000 and 5173 must be free.
 (`offline-demo-template`) fills it in so you can try the workflow.
 
 The sign-in page has one-click buttons for each demo person. To type it instead,
-all accounts use the password `demo-password`. The **How it works** page explains
-the app, and **Home** lists what each person needs to do next.
+all accounts use the password `demo-password`.
+
+## Finding your way
+
+It works like a team chat app:
+
+- **Sidebar:** Home, My tasks and one `#channel` per project. A red number means
+  something is waiting for you.
+- **A project has four tabs:** _Updates_ (chat and everything that happened),
+  _Tasks_, _Meetings_ and _About_ (agreement, signatures, team).
+- **Assign task** (top right of an active project): what, who and by when.
+- **How it works** explains the whole process on one page.
 
 | Account            | Role            |
 | ------------------ | --------------- |
@@ -30,23 +40,22 @@ the app, and **Home** lists what each person needs to do next.
 
 Use a private window if you want two people signed in at once.
 
-1. **Approver, before publishing:** open _Survey drone payload_, then _Week 2_,
-   then the _Report_ tab. There is no report, because drafts are hidden.
-2. **Lead:** on Home, press _Review_. Try _Show source data_ (every number comes
-   from code) and _Edit_, then _Publish report_. Download the PDF.
-3. **Approver:** the report is now visible.
-4. **Approver:** on Home, press _Sign_ for _Flight log analyser_. It is the last
-   signature, so the project locks and weekly meetings appear. Download the
-   signed copy from the _Agreement_ tab.
-5. **Lead:** on that project, press _Change signed text_ and edit the
-   description. Signatures reset and everyone must sign again.
-6. **Member:** on the drone project, _Week 2_, send a check-in and change a task
-   to _Done_ in the _Tasks_ tab.
-7. **Lead:** open _Battery swap station_ (draft). Edit it, use the _Team_ tab,
-   then _Send for signing_.
-8. **Member:** on the drone project, open _Week 1_, then _Minutes_. Add a
-   correction: the original text stays.
-9. **Viewer:** confirm everything is read-only.
+1. **Lead:** open `# Survey drone payload`. Read the _Updates_ feed, send a
+   message, then use _Assign task_ to give the member some work.
+2. **Member:** open _My tasks_ and change that task to _Done_. The channel
+   records it.
+3. **Approver, before publishing:** in the drone project open _Meetings_, _Week
+   2_, _Report_. There is no report, because drafts are hidden.
+4. **Lead:** on Home, press _Review_. Try _Show source data_ (every number comes
+   from code) and _Edit_, then _Publish report_.
+5. **Approver:** on Home, press _Sign_ for the flight log project. It is the last
+   signature, so it locks and weekly meetings appear.
+6. **Lead:** on that project's _About_ tab, press _Change signed text_.
+   Signatures reset and everyone must sign again.
+7. **Lead:** open the battery swap draft, check _About_, then _Send for signing_.
+8. **Member:** open drone _Week 1_, _Minutes_, and add a correction. The original
+   text stays.
+9. **Viewer:** confirm you can read but not post or change anything.
 10. **Admin:** open _Access_ to choose who may create projects.
 
 New minutes only open after a meeting's start time. To try that, the lead can
@@ -68,6 +77,10 @@ reschedule a meeting a few minutes ahead (the _Settings_ tab).
 The screens (Next.js and shadcn/ui) are in `client/app` and `client/components`.
 The wording for statuses and roles is in `client/lib/labels.js`, and the Home
 to-do list is in `client/lib/todos.js`.
+
+The channel feed is built by `services/feed.js`; chat messages are in
+`routes/feed.js`. Chat is basic: no editing, deleting, direct messages, file
+uploads or mentions, and new messages appear within about 10 seconds.
 
 ## Decide: keep or change
 

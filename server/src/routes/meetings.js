@@ -143,6 +143,8 @@ router.post('/actions', requireProjectRole(['lead', 'member']), async (req, res)
     projectId,
     meetingId: next?._id ?? null,
     meetingIds: next ? [next._id] : [],
+    createdBy: req.user._id,
+    assignedAt: clock.now(),
   });
   res.status(201).json({ actionItem });
 });
@@ -165,6 +167,9 @@ router.patch(
     }
     if (await Project.exists({ _id: projectId, status: 'completed' })) {
       throw new HttpError(409, 'The project is completed');
+    }
+    if (item.status !== input.status) {
+      item.completedAt = input.status === 'done' ? clock.now() : null;
     }
     item.status = input.status;
     await item.save();

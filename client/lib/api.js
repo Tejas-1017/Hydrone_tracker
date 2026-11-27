@@ -17,6 +17,10 @@ export async function api(path, { method = 'GET', body } = {}) {
     error.status = res.status;
     throw error;
   }
+  // Lets the sidebar refresh its counts after any change.
+  if (method !== 'GET' && !path.endsWith('/messages')) {
+    window.dispatchEvent(new Event('data-changed'));
+  }
   return data;
 }
 
