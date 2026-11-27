@@ -1,4 +1,5 @@
 const Project = require('../models/Project');
+const meetings = require('./meetings');
 
 /**
  * Follow-up work after the last signature. Safe to run repeatedly: the cron job
@@ -21,8 +22,17 @@ async function onActivated(projectId) {
       },
     },
   );
+  await meetings.generateMeetings(project);
 }
 
-async function onAmended() {}
+/** Pauses the old schedule; signing again builds a new one. */
+async function onAmended(project) {
+  await meetings.supersedeFuture(project._id, project.revision);
+}
 
-module.exports = { onActivated, onAmended };
+async function reconcileActive() {
+  const active = await Project.find({ status: 'active' }).select('_id');
+  for (const { _id } of active) await onActivated(_id);
+}
+
+module.exports = { onActivated, onAmended, reconcileActive };

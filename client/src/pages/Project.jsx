@@ -3,6 +3,7 @@ import { useParams } from 'react-router';
 import { api } from '../api/client.js';
 import Members from '../components/Members.jsx';
 import Signing from '../components/Signing.jsx';
+import Meetings from '../components/Meetings.jsx';
 import {
   Badge,
   Button,
@@ -55,6 +56,11 @@ export default function Project() {
                 {editing ? 'Cancel' : isDraft ? 'Edit' : 'Amend'}
               </Button>
             )}
+            {isLead && project.status === 'active' && (
+              <Button disabled={action.busy} onClick={() => post('complete')}>
+                Mark completed
+              </Button>
+            )}
             {isLead && isDraft && (
               <Button disabled={action.busy} onClick={() => post('request-signoff')}>
                 Request sign-off
@@ -97,6 +103,9 @@ export default function Project() {
         )}
       </Card>
       {!isDraft && <Signing project={project} onChange={reload} />}
+      {project.signedVersions.length > 0 && (
+        <Meetings key={project.status} projectId={projectId} />
+      )}
       <Members
         projectId={projectId}
         members={members}
