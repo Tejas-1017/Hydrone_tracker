@@ -7,6 +7,7 @@ import Login from './pages/Login.jsx';
 import Home from './pages/Home.jsx';
 import Admin from './pages/Admin.jsx';
 import Project from './pages/Project.jsx';
+import Meeting from './pages/Meeting.jsx';
 
 export default function App() {
   // undefined = still checking, null = signed out
@@ -29,6 +30,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/projects/:projectId" element={<Project />} />
+          <Route path="/projects/:projectId/meetings/:meetingId" element={<Meeting />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

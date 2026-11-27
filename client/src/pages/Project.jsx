@@ -106,6 +106,11 @@ export default function Project() {
       {project.signedVersions.length > 0 && (
         <Meetings key={project.status} projectId={projectId} />
       )}
+      {project.signedVersions.length > 0 && (
+        <a className="block text-sm text-blue-700 underline" href={`/api${base}/pdf`}>
+          Download signed project (PDF)
+        </a>
+      )}
       <Members
         projectId={projectId}
         members={members}
