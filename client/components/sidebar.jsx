@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  Bell,
+  Briefcase,
   CircleHelp,
   Hash,
-  Home,
   ListChecks,
   LogOut,
   Plus,
@@ -16,6 +17,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
+import { myAction } from '@/lib/work';
 
 function Item({ href, icon: Icon, label, count, active, muted, hint }) {
   return (
@@ -47,7 +49,8 @@ export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user } = useAuth();
-  const { projects, todos, tasks } = useWorkspace();
+  const { projects, todos, tasks, assignments } = useWorkspace();
+  const waitingWork = assignments.filter(myAction).length;
   const action = useAction();
   const canCreate = user.globalRole === 'admin' || user.canCreateProjects;
   const openTasks = tasks.filter(
@@ -59,15 +62,22 @@ export function Sidebar() {
       <p className="px-3 py-2 text-lg font-bold text-white">Project Tracker</p>
       <Item
         href="/"
-        icon={Home}
-        label="Home"
+        icon={Briefcase}
+        label="Work"
+        count={waitingWork}
+        active={pathname === '/' || pathname.startsWith('/work')}
+      />
+      <Item
+        href="/todos"
+        icon={Bell}
+        label="Project to-dos"
         count={todos.length}
-        active={pathname === '/'}
+        active={pathname === '/todos'}
       />
       <Item
         href="/tasks"
         icon={ListChecks}
-        label="My tasks"
+        label="Project tasks"
         hint={openTasks ? `${openTasks} open` : undefined}
         active={pathname === '/tasks'}
       />

@@ -17,6 +17,34 @@ MongoDB (several hundred MB). Ports 4000 and 5173 must be free.
 The sign-in page has one-click buttons for each demo person. To type it instead,
 all accounts use the password `demo-password`.
 
+## Assigned work (start here)
+
+Sign in with the **Boss** and **Employee** buttons.
+
+1. **Boss:** press _Assign work_, choose Mia, describe the task and what counts
+   as done.
+2. **Employee:** open it, pick your own finish date, tick your promise and sign.
+   (Or press _I cannot accept this_ and say why.)
+3. **Boss:** press _Approve_. The promise is now locked.
+4. **Employee:** press _Submit work_. **Boss:** approve it or send it back.
+5. **Late work:** the sample _Run the vibration test_ is overdue. The boss sends
+   a late notice; the employee replies. Both stay in the history.
+6. Press _Download proof (PDF)_ for the signatures and full history.
+
+How lateness works: work is late if it is not submitted by the end of the signed
+date, in the time zone of the boss who assigned it. The boss's review time does
+not count. Unsigned work is never called late. If the boss sends work back, the
+signed date stays. A new date or a changed task needs a new signature, and older
+promises stay on record.
+
+Boss permission is separate from project roles. An admin grants it under
+_Access_. A boss can choose any registered user as the employee, and only that
+boss, that employee and admins can see the record.
+
+Not included: email delivery without an SMTP server, automatic late notices, and
+password re-entry at signing. A signature here shows what the signed-in account
+did; ask an HR or legal expert before relying on it for discipline or disputes.
+
 ## Finding your way
 
 It works like a team chat app:

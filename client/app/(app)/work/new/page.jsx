@@ -1,0 +1,44 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { Field, Form, Loading, useLoad } from '@/components/shared';
+import { TermsFields, readTerms } from '@/components/work-forms';
+import { api } from '@/lib/api';
+
+export default function AssignWork() {
+  const router = useRouter();
+  const { data, error } = useLoad(() => api('/assignments/people'), []);
+  if (!data) return <Loading error={error} />;
+
+  async function create(form) {
+    if (!form.employeeId) throw new Error('Choose an employee.');
+    const { assignment } = await api('/assignments', {
+      method: 'POST',
+      body: {
+        ...readTerms(form),
+        employeeId: form.employeeId,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      },
+    });
+    router.push(`/work/${assignment._id}`);
+  }
+
+  return (
+    <>
+      <div>
+        <h1 className="text-2xl font-bold">Assign work</h1>
+        <p className="text-muted-foreground">
+          The employee will tell you when they can finish it, and sign.
+        </p>
+      </div>
+      <Form onSubmit={create} submitLabel="Send to employee" success="Work sent">
+        <Field
+          label="Who will do it?"
+          name="employeeId"
+          options={data.people.map((p) => [p.id, `${p.name} (${p.email})`])}
+        />
+        <TermsFields />
+      </Form>
+    </>
+  );
+}

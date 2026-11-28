@@ -13,7 +13,11 @@ router.get('/', async (req, res) => {
 });
 
 router.patch('/:userId', async (req, res) => {
-  const update = parse(z.strictObject({ canCreateProjects: z.boolean() }), req.body);
+  const flags = z.strictObject({
+    canCreateProjects: z.boolean().optional(),
+    canAssignWork: z.boolean().optional(),
+  });
+  const update = parse(flags, req.body);
   const id = parse(objectId, req.params.userId);
   const user = await User.findByIdAndUpdate(id, update, { returnDocument: 'after' });
   if (!user) throw new HttpError(404, 'User not found');

@@ -96,4 +96,49 @@ function meetingRecord(res, { project, meeting, report, minutes, names }) {
   });
 }
 
-module.exports = { signedProject, meetingRecord };
+function drawSignature(doc, record) {
+  if (record.signatureType === 'typed') {
+    doc.font('Helvetica-Oblique').fontSize(14).text(record.signature).font('Helvetica');
+    return;
+  }
+  try {
+    doc.image(Buffer.from(record.signature.split(',')[1], 'base64'), { fit: [200, 60] });
+  } catch {
+    body(doc, '(signature image could not be read)');
+  }
+}
+
+/** The full evidence for one piece of assigned work. */
+function workRecord(res, record) {
+  render(res, 'work-record.pdf', (doc) => {
+    doc.font('Helvetica-Bold').fontSize(18).text(record.title).font('Helvetica');
+    body(doc, `Assigned by ${record.bossName} to ${record.employeeName}`);
+    body(doc, `Status: ${record.status.replaceAll('_', ' ')}`);
+    body(doc, `Dates are judged in the time zone ${record.timezone}.`);
+    heading(doc, 'Signed agreements');
+    if (!record.agreements.length) body(doc, 'None. Nothing has been agreed yet.');
+    for (const g of record.agreements) {
+      doc.moveDown(0.5);
+      const state = g.version === record.activeVersion ? 'in force' : 'replaced';
+      body(doc, `Version ${g.version} (${state}): finish by ${g.dueDate}`);
+      body(doc, `Task: ${g.terms.title}`);
+      if (g.terms.details) body(doc, `Details: ${g.terms.details}`);
+      body(doc, `Done means: ${g.terms.doneMeans}`);
+      if (g.hours) body(doc, `Estimated effort: ${g.hours} hours`);
+      if (g.note) body(doc, `Employee note: ${g.note}`);
+      body(doc, `Signed by ${record.employeeName} at ${stamp(g.signedAt)}`);
+      drawSignature(doc, g);
+      body(doc, `Approved by ${g.approvedByName} at ${stamp(g.approvedAt)}`);
+      body(doc, `SHA-256: ${g.hash}`);
+    }
+    heading(doc, 'History');
+    for (const e of record.events) {
+      body(doc, `${stamp(e.at)} - ${e.byName} ${e.text}`);
+      if (e.comment) body(doc, `    "${e.comment}"`);
+    }
+    doc.moveDown();
+    body(doc, 'All times are UTC.');
+  });
+}
+
+module.exports = { signedProject, meetingRecord, workRecord };

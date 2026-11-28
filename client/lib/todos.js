@@ -99,11 +99,13 @@ async function myTasksIn(project, user) {
 /** Everything the sidebar, Home and My tasks need. */
 export async function loadWorkspace(user) {
   const { projects } = await api('/projects');
+  const { assignments } = await api('/assignments');
   const [todos, tasks] = await Promise.all([
     Promise.all(projects.map((p) => projectTodos(p, user))),
     Promise.all(projects.map((p) => myTasksIn(p, user))),
   ]);
   return {
+    assignments,
     projects,
     todos: todos.flat(),
     tasks: tasks.flat().sort((a, b) => a.dueDate.localeCompare(b.dueDate)),

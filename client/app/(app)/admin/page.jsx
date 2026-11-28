@@ -19,31 +19,41 @@ function UserList() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">Who can create projects</CardTitle>
+        <CardTitle className="text-lg">Who can do what</CardTitle>
         <CardDescription>
           Whoever creates a project becomes its lead. Admins can always create.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {data.users.map((u) => (
-          <label key={u.id} className="flex items-center gap-3 text-sm">
-            <Checkbox
-              checked={u.globalRole === 'admin' || u.canCreateProjects}
-              disabled={u.globalRole === 'admin' || action.busy}
-              onCheckedChange={(checked) =>
-                action.run(async () => {
-                  await api(`/users/${u.id}`, {
-                    method: 'PATCH',
-                    body: { canCreateProjects: checked === true },
-                  });
-                  await reload();
-                }, 'Saved')
-              }
-            />
-            <span>
+          <div key={u.id} className="space-y-2 rounded-lg border p-3 text-sm">
+            <p>
               <strong>{u.name}</strong> · {u.email}
-            </span>
-          </label>
+            </p>
+            <div className="flex flex-wrap gap-4">
+              {[
+                ['canAssignWork', 'Boss: can assign work'],
+                ['canCreateProjects', 'Can create projects'],
+              ].map(([flag, label]) => (
+                <label key={flag} className="flex items-center gap-2">
+                  <Checkbox
+                    checked={u.globalRole === 'admin' || Boolean(u[flag])}
+                    disabled={u.globalRole === 'admin' || action.busy}
+                    onCheckedChange={(checked) =>
+                      action.run(async () => {
+                        await api(`/users/${u.id}`, {
+                          method: 'PATCH',
+                          body: { [flag]: checked === true },
+                        });
+                        await reload();
+                      }, 'Saved')
+                    }
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </div>
         ))}
       </CardContent>
     </Card>

@@ -16,7 +16,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDateTime } from '@/lib/labels';
 
-function DrawArea({ padRef }) {
+export function DrawArea({ padRef }) {
   const canvas = useRef(null);
   useEffect(() => {
     // Match the drawing surface to its on-screen size so strokes follow the pointer.

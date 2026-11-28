@@ -24,9 +24,29 @@ const STAGES = [
   ],
 ];
 
+const WORK_STEPS = [
+  'The boss assigns a task and says what counts as done.',
+  'The employee gives their own finish date and signs it, or says why they cannot.',
+  'The boss approves. The promise is now locked and saved.',
+  'The employee submits the work. The boss approves it or sends it back.',
+  'If it is late, the boss sends a notice and the employee replies. All of it is saved.',
+];
+
 export default function Help() {
   return (
     <>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Assigned work</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ol className="list-decimal space-y-2 pl-5 text-sm">
+            {WORK_STEPS.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">A project from start to finish</CardTitle>

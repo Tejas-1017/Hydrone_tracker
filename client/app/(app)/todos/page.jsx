@@ -1,0 +1,39 @@
+'use client';
+
+import Link from 'next/link';
+import { CircleCheck } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useWorkspace } from '@/lib/workspace';
+
+export default function ProjectTodos() {
+  const { todos } = useWorkspace();
+  return (
+    <>
+      <div>
+        <h1 className="text-2xl font-bold">Project to-dos</h1>
+        <p className="text-muted-foreground">
+          Signatures, check-ins, reports and minutes waiting for you.
+        </p>
+      </div>
+      {todos.length === 0 && (
+        <p className="flex items-center gap-2 rounded-lg border p-4 text-sm">
+          <CircleCheck className="size-5 text-emerald-600" /> You are all caught up.
+        </p>
+      )}
+      {todos.map((todo) => (
+        <div
+          key={todo.key}
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-l-4 border-l-primary p-3"
+        >
+          <div>
+            <p className="font-medium">{todo.text}</p>
+            <p className="text-sm text-muted-foreground">{todo.detail}</p>
+          </div>
+          <Button asChild size="sm">
+            <Link href={todo.href}>{todo.action}</Link>
+          </Button>
+        </div>
+      ))}
+    </>
+  );
+}

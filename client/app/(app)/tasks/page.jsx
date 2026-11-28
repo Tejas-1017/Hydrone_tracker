@@ -17,7 +17,7 @@ export default function MyTasks() {
   return (
     <>
       <div>
-        <h1 className="text-2xl font-bold">My tasks</h1>
+        <h1 className="text-2xl font-bold">Project tasks</h1>
         <p className="text-muted-foreground">
           Work assigned to you in all projects. Change the status as you go.
         </p>

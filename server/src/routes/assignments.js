@@ -1,0 +1,122 @@
+const { Router } = require('express');
+const Assignment = require('../models/Assignment');
+const User = require('../models/User');
+const { requireAuth } = require('../middleware/auth');
+const { HttpError, parse, objectId } = require('../services/http');
+const service = require('../services/assignments');
+const pdf = require('../services/pdf');
+
+const router = Router();
+router.use(requireAuth);
+
+const isBoss = (user) => user.globalRole === 'admin' || user.canAssignWork;
+const same = (a, b) => String(a) === String(b);
+
+function requireBossPermission(req, res, next) {
+  if (!isBoss(req.user)) throw new HttpError(403, 'You are not allowed to assign work');
+  next();
+}
+
+/**
+ * Only the two people involved may see a record (admins may read it). `who`
+ * limits an action to one of them.
+ */
+const load =
+  (who = 'reader') =>
+  async (req, res, next) => {
+    const { id } = req.params;
+    const a = objectId.safeParse(id).success && (await Assignment.findById(id));
+    const boss = a && same(a.bossId, req.user._id);
+    const employee = a && same(a.employeeId, req.user._id);
+    const admin = req.user.globalRole === 'admin';
+    // Do not reveal that a record exists to people who cannot see it.
+    if (!a || !(boss || employee || admin)) throw new HttpError(404, 'Not found');
+    if ((who === 'boss' && !boss) || (who === 'employee' && !employee)) {
+      throw new HttpError(403, `Only the ${who} can do this`);
+    }
+    req.assignment = a;
+    next();
+  };
+
+async function present(list, viewer) {
+  const ids = list.flatMap((a) => [a.bossId, a.employeeId]);
+  const users = await User.find({ _id: { $in: ids } });
+  const names = new Map(users.map((u) => [String(u._id), u.name]));
+  return list.map((a) => {
+    const plain = a.toObject();
+    // Network addresses are kept for evidence but not sent to the browser.
+    delete plain.proposal?.ip;
+    plain.agreements.forEach((g) => delete g.ip);
+    let myRole = 'admin';
+    if (same(a.bossId, viewer._id)) myRole = 'boss';
+    if (same(a.employeeId, viewer._id)) myRole = 'employee';
+    return {
+      ...plain,
+      bossName: names.get(String(a.bossId)),
+      employeeName: names.get(String(a.employeeId)),
+      termsHash: service.termsHash(a),
+      myRole,
+      ...service.lateness(a),
+    };
+  });
+}
+
+router.get('/', async (req, res) => {
+  const filter =
+    req.user.globalRole === 'admin'
+      ? {}
+      : { $or: [{ bossId: req.user._id }, { employeeId: req.user._id }] };
+  const list = await Assignment.find(filter)
+    // Signature images are only needed on the detail page.
+    .select('-proposal.signature -agreements.signature')
+    .sort({ updatedAt: -1 })
+    .limit(500);
+  res.json({ assignments: await present(list, req.user) });
+});
+
+router.get('/people', requireBossPermission, async (req, res) => {
+  const users = await User.find({ _id: { $ne: req.user._id } }).sort({ name: 1 });
+  res.json({
+    people: users.map((u) => ({ id: String(u._id), name: u.name, email: u.email })),
+  });
+});
+
+router.post('/', requireBossPermission, async (req, res) => {
+  const input = parse(service.schemas.create, req.body);
+  const saved = await service.create(req.user, input);
+  res.status(201).json({ assignment: (await present([saved], req.user))[0] });
+});
+
+const send = async (res, saved, user) =>
+  res.json({ assignment: (await present([saved], user))[0] });
+
+router.get('/:id', load(), (req, res) => send(res, req.assignment, req.user));
+
+/** POST /:id/<path> by one of the two people, with a validated body. */
+function action(path, who, schema, run) {
+  router.post(`/:id/${path}`, load(who), async (req, res) => {
+    const input = parse(schema, req.body);
+    await send(res, await run(req.assignment, req.user, input, req), req.user);
+  });
+}
+const { schemas } = service;
+action('estimate', 'employee', schemas.estimate, (a, u, input, req) =>
+  service.estimate(a, u, input, req.ip),
+);
+action('decline', 'employee', schemas.decline, service.decline);
+action('submit', 'employee', schemas.submit, service.submit);
+action('decision', 'boss', schemas.decision, service.decide);
+action('review', 'boss', schemas.review, service.review);
+action('revise', 'boss', schemas.revise, service.revise);
+action('cancel', 'boss', schemas.cancel, service.cancel);
+action('late-notice', 'boss', schemas.notice, service.lateNotice);
+action('notices/:noticeId/reply', 'employee', schemas.reply, (a, u, input, req) =>
+  service.replyToNotice(a, u, req.params.noticeId, input),
+);
+
+router.get('/:id/pdf', load(), async (req, res) => {
+  const [record] = await present([req.assignment], req.user);
+  pdf.workRecord(res, record);
+});
+
+module.exports = router;
