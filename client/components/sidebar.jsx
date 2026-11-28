@@ -67,6 +67,18 @@ export function Sidebar() {
   return (
     <nav className="flex h-full flex-col gap-1 overflow-y-auto bg-indigo-950 p-3">
       <p className="px-3 py-2 text-lg font-bold text-white">Project Tracker</p>
+      <p
+        className={cn(
+          'mx-1 mb-2 rounded-md px-3 py-1.5 text-center text-xs font-bold tracking-wide',
+          user.globalRole === 'admin' || user.canAssignWork
+            ? 'bg-amber-300 text-indigo-950'
+            : 'bg-emerald-300 text-emerald-950',
+        )}
+      >
+        {user.globalRole === 'admin' || user.canAssignWork
+          ? 'BOSS ACCOUNT'
+          : 'EMPLOYEE ACCOUNT'}
+      </p>
       <Item
         href="/"
         icon={Briefcase}
