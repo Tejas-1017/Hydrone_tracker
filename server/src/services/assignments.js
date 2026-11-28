@@ -5,7 +5,8 @@ const { createHash } = require('node:crypto');
 const { z } = require('zod');
 const Assignment = require('../models/Assignment');
 const User = require('../models/User');
-const mailer = require('./mailer');
+const { notify } = require('./notify');
+const { calculatePoints } = require('./points');
 const { HttpError } = require('./http');
 const { localDate, isTimeZone } = require('./dates');
 const clock = require('./clock');
@@ -19,6 +20,7 @@ const termsShape = {
   details: optionalText,
   doneMeans: text(5000),
   neededBy: z.iso.date().nullable().default(null),
+  difficulty: z.enum(['easy', 'medium', 'hard']).default('medium'),
 };
 
 const schemas = {
@@ -60,7 +62,12 @@ const schemas = {
 const sha256 = (value) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
 // Key order is fixed here so the hashes are stable.
-const termsOf = (a) => ({ title: a.title, details: a.details, doneMeans: a.doneMeans });
+const termsOf = (a) => ({
+  title: a.title,
+  details: a.details,
+  doneMeans: a.doneMeans,
+  difficulty: a.difficulty,
+});
 const termsHash = (a) => sha256(termsOf(a));
 
 const activeAgreement = (a) =>
@@ -105,15 +112,6 @@ async function commit(a, set, user, what, comment, push = {}) {
   if (!saved)
     throw new HttpError(409, 'Someone else just changed this. Reload the page.');
   return saved;
-}
-
-async function notify(userId, subject, body) {
-  try {
-    const user = await User.findById(userId);
-    await mailer.send({ to: user.email, subject, text: body });
-  } catch (err) {
-    console.error('Notification failed:', err.message);
-  }
 }
 
 function assertNotPast(date, timezone, label) {
@@ -260,12 +258,18 @@ function submit(a, user, { note }) {
 
 function review(a, boss, { approve, comment }) {
   requireStatus(a, 'submitted');
+  const points = approve && {
+    ...calculatePoints(a.toObject()),
+    awardedAt: clock.now(),
+  };
   return commit(
     a,
-    approve ? { status: 'completed' } : { status: 'in_progress', submittedAt: null },
+    approve
+      ? { status: 'completed', points }
+      : { status: 'in_progress', submittedAt: null },
     boss,
     approve
-      ? 'approved the finished work'
+      ? `approved the finished work: ${points.total} points`
       : 'sent the work back; the agreed date stays the same',
     comment,
   );

@@ -14,7 +14,7 @@ const person = { type: Schema.Types.ObjectId, ref: 'User', required: true };
 
 // What the employee signed: the task wording plus their own estimate.
 const signedFields = {
-  terms: { title: String, details: String, doneMeans: String },
+  terms: { title: String, details: String, doneMeans: String, difficulty: String },
   dueDate: String, // YYYY-MM-DD in `timezone`
   hours: Number,
   note: String,
@@ -32,6 +32,23 @@ const schema = new Schema(
     title: { type: String, required: true },
     details: { type: String, default: '' },
     doneMeans: { type: String, required: true },
+    // Set by the boss and part of what the employee signs.
+    difficulty: { type: String, enum: ['easy', 'medium', 'hard'], default: 'medium' },
+    // Awarded when the boss approves the finished work.
+    points: {
+      type: new Schema(
+        {
+          base: Number,
+          bonus: Number,
+          total: Number,
+          result: { type: String, enum: ['early', 'on_time', 'late'] },
+          daysEarly: Number,
+          awardedAt: Date,
+        },
+        { _id: false },
+      ),
+      default: null,
+    },
     neededBy: { type: String, default: null }, // the boss's wish, not a promise
     timezone: { type: String, required: true },
     status: { type: String, enum: STATUSES, default: 'awaiting_estimate' },

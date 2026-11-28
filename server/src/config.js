@@ -19,6 +19,8 @@ const schema = z.object({
   SMTP_USER: z.string().default(''),
   SMTP_PASS: z.string().default(''),
   MAIL_FROM: z.string().default(''),
+  WHATSAPP_API_URL: z.string().default(''),
+  WHATSAPP_API_TOKEN: z.string().default(''),
 });
 
 const env = { ...process.env };

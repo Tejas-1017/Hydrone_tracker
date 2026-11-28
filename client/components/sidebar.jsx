@@ -3,15 +3,19 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  Award,
   Bell,
+  CalendarClock,
   Briefcase,
   CircleHelp,
   Hash,
   ListChecks,
   LogOut,
+  Phone,
   Plus,
   ShieldCheck,
 } from 'lucide-react';
+import { isSoon } from '@/components/meeting-card';
 import { useAction } from '@/components/shared';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -49,7 +53,8 @@ export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user } = useAuth();
-  const { projects, todos, tasks, assignments } = useWorkspace();
+  const { projects, todos, tasks, assignments, meetings } = useWorkspace();
+  const meetingsSoon = meetings.filter(isSoon).length;
   const waitingWork = assignments.filter(myAction).length;
   const action = useAction();
   const canCreate =
@@ -68,6 +73,14 @@ export function Sidebar() {
         count={waitingWork}
         active={pathname === '/' || pathname.startsWith('/work')}
       />
+      <Item
+        href="/meetings"
+        icon={CalendarClock}
+        label="Meetings"
+        count={meetingsSoon}
+        active={pathname === '/meetings'}
+      />
+      <Item href="/points" icon={Award} label="Points" active={pathname === '/points'} />
       <Item
         href="/todos"
         icon={Bell}
@@ -115,6 +128,12 @@ export function Sidebar() {
 
       <div className="mt-auto space-y-1 border-t border-white/15 pt-3">
         <Item
+          href="/profile"
+          icon={Phone}
+          label="Email and WhatsApp"
+          active={pathname === '/profile'}
+        />
+        <Item
           href="/help"
           icon={CircleHelp}
           label="How it works"
@@ -129,7 +148,13 @@ export function Sidebar() {
           />
         )}
         <div className="flex items-center justify-between gap-2 px-3 pt-2 text-sm text-white">
-          <span className="truncate">{user.name}</span>
+          <Link
+            href="/profile"
+            title="My contact details"
+            className="truncate underline-offset-2 hover:underline"
+          >
+            {user.name}
+          </Link>
           <button
             type="button"
             aria-label="Sign out"

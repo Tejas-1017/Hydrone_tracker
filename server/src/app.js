@@ -11,6 +11,7 @@ const meetingsRouter = require('./routes/meetings');
 const recordsRouter = require('./routes/records');
 const feedRouter = require('./routes/feed');
 const assignmentsRouter = require('./routes/assignments');
+const workMeetingsRouter = require('./routes/workMeetings');
 const { requireAuth } = require('./middleware/auth');
 const { sanitizeInput, checkOrigin, limiter } = require('./middleware/security');
 const { errorHandler } = require('./services/http');
@@ -33,6 +34,7 @@ function createApp({ rateLimits = config.NODE_ENV !== 'test' } = {}) {
   app.use('/api/users', usersRouter);
   app.use('/api/projects', projectsRouter);
   app.use('/api/assignments', assignmentsRouter);
+  app.use('/api/meetings', workMeetingsRouter);
   app.use(
     '/api/projects/:projectId',
     requireAuth,

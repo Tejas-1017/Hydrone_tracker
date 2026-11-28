@@ -7,7 +7,9 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/lib/auth';
 import { formatDay } from '@/lib/labels';
-import { today } from '@/lib/work';
+import { DIFFICULTY, today } from '@/lib/work';
+
+const POINTS = { easy: 10, medium: 20, hard: 30 };
 
 /** What the boss writes about a piece of work. */
 export function TermsFields({ values = {} }) {
@@ -31,6 +33,16 @@ export function TermsFields({ values = {} }) {
         required
       />
       <Field
+        label="How hard is it?"
+        name="difficulty"
+        defaultValue={values.difficulty ?? 'medium'}
+        options={Object.entries(DIFFICULTY).map(([key, label]) => [
+          key,
+          `${label} (${POINTS[key]} points)`,
+        ])}
+        hint="Decides the appraisal points. The employee signs it too."
+      />
+      <Field
         label="When do you need it? (optional)"
         name="neededBy"
         type="date"
@@ -46,6 +58,7 @@ export const readTerms = (form) => ({
   title: form.title,
   details: form.details,
   doneMeans: form.doneMeans,
+  difficulty: form.difficulty,
   neededBy: form.neededBy || null,
 });
 

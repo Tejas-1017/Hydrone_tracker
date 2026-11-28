@@ -1,0 +1,52 @@
+'use client';
+
+import { Field, Form, Loading, useLoad } from '@/components/shared';
+import { Checkbox } from '@/components/ui/checkbox';
+import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+
+export default function Profile() {
+  const { user } = useAuth();
+  const { data, error, reload } = useLoad(() => api('/auth/me/contact'), []);
+  if (!data) return <Loading error={error} />;
+
+  return (
+    <>
+      <div>
+        <h1 className="text-2xl font-bold">My contact details</h1>
+        <p className="text-muted-foreground">
+          Emails go to {user.email}. Add your number to also get WhatsApp messages about
+          meetings and work.
+        </p>
+      </div>
+      <Form
+        key={`${data.contact.phone}:${data.contact.whatsappOptIn}`}
+        onSubmit={async (form) => {
+          await api('/auth/me/contact', {
+            method: 'PUT',
+            body: {
+              phone: form.phone.replace(/[\s-]/g, ''),
+              whatsappOptIn: form.whatsappOptIn === 'on',
+            },
+          });
+          await reload();
+        }}
+        submitLabel="Save"
+        success="Saved"
+      >
+        <Field
+          label="WhatsApp number"
+          name="phone"
+          type="tel"
+          placeholder="+91 99999 99999"
+          hint="Start with + and your country code. Only you can see or change it."
+          defaultValue={data.contact.phone}
+        />
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox name="whatsappOptIn" defaultChecked={data.contact.whatsappOptIn} />I
+          agree to receive WhatsApp messages from this app
+        </label>
+      </Form>
+    </>
+  );
+}

@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { CircleCheck, Plus } from 'lucide-react';
+import { MeetingCard, isSoon } from '@/components/meeting-card';
 import { ErrorNote, Status } from '@/components/shared';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth';
-import { dateLine, isLate, myAction, workStatus } from '@/lib/work';
+import { DIFFICULTY, dateLine, isLate, myAction, workStatus } from '@/lib/work';
 import { useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 
@@ -38,7 +39,8 @@ function WorkCard({ a }) {
         <Status {...workStatus(a)} />
       </div>
       <p className="text-sm text-muted-foreground">
-        {other} · {dateLine(a)}
+        {other} · {DIFFICULTY[a.difficulty]} · {dateLine(a)}
+        {a.points && ` · ${a.points.total} points`}
       </p>
       {action && <p className="text-sm font-semibold text-primary">→ {action}</p>}
     </Link>
@@ -47,7 +49,8 @@ function WorkCard({ a }) {
 
 export default function Work() {
   const { user } = useAuth();
-  const { assignments, error } = useWorkspace();
+  const { assignments, meetings, error } = useWorkspace();
+  const soon = meetings.filter(isSoon);
   const [chosen, setChosen] = useState(null);
   const count = (test) => assignments.filter(test).length;
   // Open on what needs action, or on all open work when nothing does.
@@ -75,6 +78,9 @@ export default function Work() {
         )}
       </div>
       <ErrorNote error={error} />
+      {soon.map((m) => (
+        <MeetingCard key={m._id} meeting={m} />
+      ))}
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {FILTERS.map(([key, label, test]) => (

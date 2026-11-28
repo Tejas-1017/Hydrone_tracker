@@ -35,11 +35,26 @@ To have both signed in at once, use a normal window for one and a **private
 6. Press _Download signed document (PDF)_. It is available as soon as the employee
    signs, and shows the dates assigned, signed, promised and approved.
 
-How lateness works: work is late if it is not submitted by the end of the signed
-date, in the time zone of the boss who assigned it. The boss's review time does
-not count. Unsigned work is never called late. If the boss sends work back, the
-signed date stays. A new date or a changed task needs a new signature, and older
-promises stay on record.
+## Points, meetings and messages
+
+- **Points:** the boss picks Easy, Medium or Hard when assigning. Open
+  _Points_ to see totals by month, quarter, year or all time. The sample _Order
+  spare propellers_ task already has points. Rules are in
+  `server/src/services/points.js`.
+- **Meetings:** as Boss, open _Meetings_, then _Schedule meeting_, and paste a
+  Zoom, Meet or Teams link. Weekly is the default. The sample meeting uses a fake
+  link. Reminders are due 24 hours and 1 hour before (checked every 5 minutes, so
+  they only go while the server is running).
+- **WhatsApp and email:** each person adds their own number and consent under
+  _Email and WhatsApp_. The demo never sends real messages; its terminal shows
+  what would be sent. For real use, set `SMTP_*`, `WHATSAPP_API_URL` and
+  `WHATSAPP_API_TOKEN` in `server/.env`, and adjust
+  `server/src/services/whatsapp.js` to your provider's request format.
+  How lateness works: work is late if it is not submitted by the end of the signed
+  date, in the time zone of the boss who assigned it. The boss's review time does
+  not count. Unsigned work is never called late. If the boss sends work back, the
+  signed date stays. A new date or a changed task needs a new signature, and older
+  promises stay on record.
 
 Boss permission is separate from project roles. An admin grants it under
 _Access_. A boss can choose any registered user as the employee, and only that

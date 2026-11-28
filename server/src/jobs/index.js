@@ -3,6 +3,7 @@ const lifecycle = require('../services/lifecycle');
 const meetings = require('../services/meetings');
 const reports = require('../services/reports');
 const notifications = require('../services/notifications');
+const workMeetings = require('../services/workMeetings');
 
 // Every task must be idempotent: a re-run is a no-op for processed records.
 const tasks = [
@@ -10,6 +11,7 @@ const tasks = [
   ['missed-meetings', meetings.sweepMissed],
   ['signature-reminders', notifications.remindSigners],
   ['meeting-reminders', notifications.remindMeetings],
+  ['zoom-meeting-reminders', workMeetings.remindDueMeetings],
   ['pre-meeting-reports', reports.generateDueReports],
 ];
 
@@ -24,7 +26,7 @@ async function runJobs() {
 }
 
 function startJobs() {
-  return cron.schedule('*/15 * * * *', runJobs, { noOverlap: true });
+  return cron.schedule('*/5 * * * *', runJobs, { noOverlap: true });
 }
 
 module.exports = { tasks, runJobs, startJobs };

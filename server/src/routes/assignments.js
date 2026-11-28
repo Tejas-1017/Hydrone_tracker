@@ -1,4 +1,6 @@
 const { Router } = require('express');
+const { z } = require('zod');
+const { scoreboard } = require('../services/points');
 const Assignment = require('../models/Assignment');
 const User = require('../models/User');
 const { requireAuth } = require('../middleware/auth');
@@ -89,6 +91,29 @@ router.post('/', requireBossPermission, async (req, res) => {
 
 const send = async (res, saved, user) =>
   res.json({ assignment: (await present([saved], user))[0] });
+
+// A boss sees the people they gave work to; an employee sees only themselves.
+router.get('/scores', async (req, res) => {
+  const range = parse(
+    z.strictObject({ from: z.iso.date().optional(), to: z.iso.date().optional() }),
+    req.query,
+  );
+  const filter = { status: 'completed', points: { $ne: null } };
+  if (req.user.globalRole !== 'admin') {
+    filter.$or = [{ bossId: req.user._id }, { employeeId: req.user._id }];
+  }
+  if (range.from || range.to) {
+    filter['points.awardedAt'] = {
+      ...(range.from && { $gte: new Date(`${range.from}T00:00:00Z`) }),
+      ...(range.to && { $lte: new Date(`${range.to}T23:59:59.999Z`) }),
+    };
+  }
+  const records = await Assignment.find(filter).sort({ 'points.awardedAt': -1 }).lean();
+  const scores = scoreboard(records);
+  const users = await User.find({ _id: { $in: scores.map((s) => s.employeeId) } });
+  const names = new Map(users.map((u) => [String(u._id), u.name]));
+  res.json({ scores: scores.map((s) => ({ ...s, name: names.get(s.employeeId) })) });
+});
 
 router.get('/:id', load(), (req, res) => send(res, req.assignment, req.user));
 

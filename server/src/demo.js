@@ -14,6 +14,8 @@ Object.assign(process.env, {
   API_URL: 'http://127.0.0.1:4000',
   NEXT_TELEMETRY_DISABLED: '1',
   SMTP_HOST: '',
+  WHATSAPP_API_URL: '',
+  WHATSAPP_API_TOKEN: '',
 });
 
 const bcrypt = require('bcryptjs');

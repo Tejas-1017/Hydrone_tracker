@@ -65,4 +65,28 @@ router.post('/logout', (req, res) => {
 
 router.get('/me', requireAuth, (req, res) => res.json({ user: req.user.toPublic() }));
 
+const contactSchema = z
+  .strictObject({
+    // International format, e.g. +919999999999
+    phone: z.union([
+      z.literal(''),
+      z.string().regex(/^\+[1-9]\d{7,14}$/, 'Use the form +919999999999'),
+    ]),
+    whatsappOptIn: z.boolean(),
+  })
+  .refine((c) => !c.whatsappOptIn || c.phone, 'Add your number to get WhatsApp messages');
+
+const contactOf = (u) => ({ phone: u.phone, whatsappOptIn: u.whatsappOptIn });
+
+// People manage only their own number; others never see it.
+router.get('/me/contact', requireAuth, (req, res) => {
+  res.json({ contact: contactOf(req.user) });
+});
+
+router.put('/me/contact', requireAuth, async (req, res) => {
+  req.user.set(parse(contactSchema, req.body));
+  await req.user.save();
+  res.json({ contact: contactOf(req.user) });
+});
+
 module.exports = router;

@@ -26,6 +26,8 @@ import {
 import { api } from '@/lib/api';
 import { formatDateTime, formatDay } from '@/lib/labels';
 import {
+  DIFFICULTY,
+  POINT_RESULT,
   STEPS,
   agreementOf,
   myAction,
@@ -453,6 +455,16 @@ export default function WorkRecord() {
           <p>
             <strong>Done means:</strong> {work.doneMeans}
           </p>
+          <p>
+            <strong>Difficulty:</strong> {DIFFICULTY[work.difficulty]}
+          </p>
+          {work.points && (
+            <p className="rounded-lg bg-emerald-50 p-3 font-semibold text-emerald-900">
+              {work.points.total} appraisal points (base {work.points.base}, adjustment{' '}
+              {work.points.bonus > 0 && '+'}
+              {work.points.bonus}, {POINT_RESULT[work.points.result].label.toLowerCase()})
+            </p>
+          )}
           {work.neededBy && (
             <p>
               <strong>Boss needs it by:</strong> {formatDay(work.neededBy)}

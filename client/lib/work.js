@@ -1,6 +1,13 @@
 // Plain-English view of an assignment for the person looking at it.
 import { formatDay } from './labels';
 
+export const DIFFICULTY = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+export const POINT_RESULT = {
+  early: { label: 'Early', tone: 'good' },
+  on_time: { label: 'On time', tone: 'info' },
+  late: { label: 'Late', tone: 'bad' },
+};
+
 export const today = () => new Date().toLocaleDateString('en-CA');
 
 export const agreementOf = (a) =>

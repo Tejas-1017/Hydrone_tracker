@@ -31,6 +31,7 @@ function signedBlocks(record, signed, title) {
     ],
     ['text', `Task: ${signed.terms.title}`],
     ['text', `Done means: ${signed.terms.doneMeans}`],
+    ['text', `Difficulty: ${signed.terms.difficulty}`],
   ];
   if (signed.terms.details) blocks.push(['text', `Details: ${signed.terms.details}`]);
   if (signed.hours) blocks.push(['text', `Estimated effort: ${signed.hours} hours`]);
@@ -84,6 +85,17 @@ function workDocument(record, generatedAt) {
     blocks.push(
       ['heading', 'Signature'],
       ['text', 'The employee has not signed an approved or pending promise.'],
+    );
+  }
+
+  if (record.points) {
+    const { total, base, bonus, result } = record.points;
+    blocks.push(
+      ['heading', 'Appraisal points'],
+      [
+        'strong',
+        `${total} points (base ${base}, adjustment ${bonus}, ${result.replace('_', ' ')})`,
+      ],
     );
   }
 

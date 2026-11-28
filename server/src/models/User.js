@@ -8,6 +8,9 @@ const schema = new Schema(
     globalRole: { type: String, enum: ['admin', 'user'], default: 'user' },
     // Granted by an admin. Admins can always create projects.
     canCreateProjects: { type: Boolean, default: false },
+    // WhatsApp is used only when the person adds a number and opts in.
+    phone: { type: String, default: '' },
+    whatsappOptIn: { type: Boolean, default: false },
     // A "boss": may assign work and review it. Granted by an admin.
     canAssignWork: { type: Boolean, default: false },
   },

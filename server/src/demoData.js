@@ -8,6 +8,7 @@ const ActionItem = require('./models/ActionItem');
 const MeetingReport = require('./models/MeetingReport');
 const Message = require('./models/Message');
 const work = require('./services/assignments');
+const meetings = require('./services/workMeetings');
 const projects = require('./services/projects');
 const signing = require('./services/signing');
 const actions = require('./services/actions');
@@ -27,9 +28,10 @@ const ACCOUNTS = [
 async function seedWork(boss, employee) {
   const day = (offset) =>
     localDate(new Date(clock.now().getTime() + offset * DAY_MS), 'UTC');
-  const assign = (title, doneMeans) =>
+  const assign = (title, doneMeans, difficulty = 'medium') =>
     work.create(boss, {
       title,
+      difficulty,
       details: '',
       doneMeans,
       neededBy: null,
@@ -56,12 +58,20 @@ async function seedWork(boss, employee) {
   // Late: Mia signed for two days ago and has not submitted.
   const lateDue = day(-2);
   clock.advanceDays(-8);
-  const late = await assign('Run the vibration test', 'Test done and results uploaded');
+  const late = await assign(
+    'Run the vibration test',
+    'Test done and results uploaded',
+    'hard',
+  );
   await approve(await estimate(late, lateDue));
   clock.reset();
 
   // Finished on time.
-  let done = await assign('Order spare propellers', 'Order placed and receipt shared');
+  let done = await assign(
+    'Order spare propellers',
+    'Order placed and receipt shared',
+    'easy',
+  );
   done = await approve(await estimate(done, day(3)));
   done = await work.submit(done, employee, { note: 'Ordered. Receipt is shared.' });
   await work.review(done, boss, { approve: true, comment: 'Thanks' });
@@ -77,6 +87,17 @@ async function seedWork(boss, employee) {
   // Signed estimate waiting for approval.
   const proposed = await assign('Calibrate the survey camera', 'Calibration file saved');
   await estimate(proposed, day(5), 'I need the calibration board first.');
+
+  await meetings.create(boss, {
+    title: 'Weekly team meeting (sample link)',
+    link: 'https://zoom.us/j/0000000000',
+    notes: 'Replace this with your own Zoom link.',
+    startsAt: new Date(clock.now().getTime() + 20 * 3600 * 1000).toISOString(),
+    timezone: 'UTC',
+    repeat: 'weekly',
+    until: null,
+    attendeeIds: [String(employee._id)],
+  });
 
   // Not accepted yet: the employee's turn.
   await assign('Prepare the battery safety checklist', 'Checklist reviewed by the team');
