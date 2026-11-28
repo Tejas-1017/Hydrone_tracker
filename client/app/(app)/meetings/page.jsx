@@ -25,9 +25,11 @@ function MeetingForm({ meeting, onSaved }) {
       ),
     [],
   );
-  const [autoZoom, setAutoZoom] = useState(false);
+  const [zoomChoice, setZoomChoice] = useState(null);
   if (!data) return <Loading error={error} />;
   const chosen = new Set(meeting?.attendees.map((a) => a.id));
+  // Ticked by default for new meetings once Zoom is connected.
+  const autoZoom = !meeting && data.zoomEnabled && (zoomChoice ?? true);
 
   async function save(form) {
     const attendeeIds = data.people
@@ -61,7 +63,7 @@ function MeetingForm({ meeting, onSaved }) {
         <label className="flex items-center gap-2 text-sm">
           <Checkbox
             checked={autoZoom}
-            onCheckedChange={(value) => setAutoZoom(value === true)}
+            onCheckedChange={(value) => setZoomChoice(value === true)}
           />
           Create the Zoom meeting for me
         </label>
