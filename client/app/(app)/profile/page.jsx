@@ -39,7 +39,7 @@ export default function Profile() {
           name="phone"
           type="tel"
           placeholder="+91 99999 99999"
-          hint="Start with + and your country code. Only you can see or change it."
+          hint="Start with + and your country code. Your boss can also see it if they manage your details."
           defaultValue={data.contact.phone}
         />
         <label className="flex items-center gap-2 text-sm">

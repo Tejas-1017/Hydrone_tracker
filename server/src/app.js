@@ -12,6 +12,7 @@ const recordsRouter = require('./routes/records');
 const feedRouter = require('./routes/feed');
 const assignmentsRouter = require('./routes/assignments');
 const workMeetingsRouter = require('./routes/workMeetings');
+const employeesRouter = require('./routes/employees');
 const { requireAuth } = require('./middleware/auth');
 const { sanitizeInput, checkOrigin, limiter } = require('./middleware/security');
 const { errorHandler } = require('./services/http');
@@ -23,7 +24,10 @@ function createApp({ rateLimits = config.NODE_ENV !== 'test' } = {}) {
   if (rateLimits) {
     // Generous: behind the web app's proxy, all users share one address.
     app.use('/api', limiter(5000));
-    app.use(['/api/auth/login', '/api/auth/register'], limiter(20));
+    app.use(
+      ['/api/auth/login', '/api/auth/register', '/api/auth/accept-invite'],
+      limiter(20),
+    );
   }
   app.use(checkOrigin);
   app.use(express.json({ limit: '1mb' }));
@@ -35,6 +39,7 @@ function createApp({ rateLimits = config.NODE_ENV !== 'test' } = {}) {
   app.use('/api/projects', projectsRouter);
   app.use('/api/assignments', assignmentsRouter);
   app.use('/api/meetings', workMeetingsRouter);
+  app.use('/api/employees', employeesRouter);
   app.use(
     '/api/projects/:projectId',
     requireAuth,

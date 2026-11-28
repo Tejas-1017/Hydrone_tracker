@@ -2,5 +2,6 @@ node_modules
 dist
 .next
 coverage
+server/local-data
 package-lock.json
 build.md

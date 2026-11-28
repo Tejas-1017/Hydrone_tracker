@@ -103,3 +103,24 @@ page, add your number under **Email and WhatsApp**, then have the boss invite
 that person. Live mode still uses a temporary database, so accounts and meetings
 disappear on restart. **Zoom meetings created in live mode stay in your Zoom
 account** unless you cancel them in the app first.
+
+## 5. Add employees, and keep your data
+
+```powershell
+npm run app
+```
+
+Saved mode keeps accounts, work and meetings in `server/local-data`, adds no
+sample data, and sends real messages using `server/.env`. Back up that folder
+while the app is stopped. It holds personal data and a login secret: keep it
+private.
+
+1. The **first account you create becomes the boss** (and admin).
+2. Open **Employees**, then **Add employee**: name, email, phone, and tick
+   WhatsApp only if they agreed.
+3. The employee gets a one-time link (72 hours) to set their own password. The
+   boss sees the link only if nothing could deliver it.
+
+**Limit:** the app runs only on this computer, so the link (`localhost`) opens
+only here. Employees cannot use it from their own phone or laptop until the app
+is hosted online with HTTPS.

@@ -8,10 +8,14 @@
     "seed": "node src/seed.js",
     "demo": "node src/demo.js",
     "send-test": "node src/sendTest.js",
+    "app": "node src/demo.js --keep",
     "test": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js --runInBand"
   },
   "jest": {
     "testEnvironment": "node",
+    "setupFiles": [
+      "<rootDir>/src/tests/noNetwork.setup.js"
+    ],
     "roots": [
       "<rootDir>/src/tests"
     ],

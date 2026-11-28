@@ -117,6 +117,7 @@ async function seedDemo(passwordHash) {
   }
   const { member, boss } = users;
   const lead = boss; // the boss runs the projects too
+  await User.updateOne({ _id: member._id }, { addedBy: boss._id });
   const day = (offset) =>
     localDate(new Date(clock.now().getTime() + offset * DAY_MS), 'UTC');
   const deadline = day(40);

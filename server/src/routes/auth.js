@@ -4,6 +4,8 @@ const jwt = require('jsonwebtoken');
 const { z } = require('zod');
 const config = require('../config');
 const User = require('../models/User');
+const ReminderLog = require('../models/ReminderLog');
+const employees = require('../services/employees');
 const { COOKIE, requireAuth } = require('../middleware/auth');
 const { HttpError, parse } = require('../services/http');
 
@@ -34,6 +36,19 @@ function startSession(res, user) {
   res.cookie(COOKIE, token, { ...cookieOptions(), maxAge: 7 * 24 * 3600 * 1000 });
 }
 
+/** One atomic claim, so two sign-ups at once cannot both become the boss. */
+async function claimFirstBoss(user) {
+  const oldest = await User.findOne().sort({ _id: 1 });
+  if (String(oldest._id) !== String(user._id)) return false;
+  try {
+    await ReminderLog.create({ key: 'first-boss' });
+    return true;
+  } catch (err) {
+    if (err.code === 11000) return false;
+    throw err;
+  }
+}
+
 router.post('/register', async (req, res) => {
   const { name, email: address, password: plain } = parse(registerSchema, req.body);
   const passwordHash = await bcrypt.hash(plain, 12);
@@ -43,6 +58,14 @@ router.post('/register', async (req, res) => {
   } catch (err) {
     if (err.code === 11000) throw new HttpError(409, 'Email is already registered');
     throw err;
+  }
+  // Saved mode only (set by `npm run app`): the very first account is the boss.
+  if (process.env.FIRST_USER_IS_BOSS === '1' && (await claimFirstBoss(user))) {
+    user = await User.findByIdAndUpdate(
+      user._id,
+      { globalRole: 'admin', canAssignWork: true, canCreateProjects: true },
+      { returnDocument: 'after' },
+    );
   }
   startSession(res, user);
   res.status(201).json({ user: user.toPublic() });
@@ -84,9 +107,22 @@ router.get('/me/contact', requireAuth, (req, res) => {
 });
 
 router.put('/me/contact', requireAuth, async (req, res) => {
-  req.user.set(parse(contactSchema, req.body));
+  const input = parse(contactSchema, req.body);
+  // Remember a personal refusal; a personal yes clears it.
+  if (input.whatsappOptIn) req.user.whatsappOptedOut = false;
+  else if (req.user.whatsappOptIn) req.user.whatsappOptedOut = true;
+  req.user.set(input);
   await req.user.save();
   res.json({ contact: contactOf(req.user) });
+});
+
+const inviteSchema = z.strictObject({ token: z.string().min(20).max(100), password });
+
+router.post('/accept-invite', async (req, res) => {
+  const input = parse(inviteSchema, req.body);
+  const user = await employees.acceptInvite(input.token, input.password);
+  startSession(res, user);
+  res.json({ user: user.toPublic() });
 });
 
 module.exports = router;

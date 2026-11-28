@@ -1,7 +1,11 @@
 const path = require('node:path');
 const { z } = require('zod');
 
-require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true });
+// Tests never read server/.env: it can hold real keys, and tests must not be able
+// to send real messages or create real meetings.
+if (process.env.NODE_ENV !== 'test') {
+  require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true });
+}
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),

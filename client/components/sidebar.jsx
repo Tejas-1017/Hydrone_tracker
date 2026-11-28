@@ -13,6 +13,7 @@ import {
   LogOut,
   Phone,
   Plus,
+  Users,
   ShieldCheck,
 } from 'lucide-react';
 import { isSoon } from '@/components/meeting-card';
@@ -73,6 +74,14 @@ export function Sidebar() {
         count={waitingWork}
         active={pathname === '/' || pathname.startsWith('/work')}
       />
+      {(user.globalRole === 'admin' || user.canAssignWork) && (
+        <Item
+          href="/employees"
+          icon={Users}
+          label="Employees"
+          active={pathname === '/employees'}
+        />
+      )}
       <Item
         href="/meetings"
         icon={CalendarClock}
