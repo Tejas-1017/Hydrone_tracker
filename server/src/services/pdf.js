@@ -1,6 +1,8 @@
 // Note: pdfkit's built-in Helvetica covers Latin text only. Register a Unicode
 // font here if names or content use other scripts.
 const PDFDocument = require('pdfkit');
+const { workDocument } = require('./workDocument');
+const clock = require('./clock');
 
 function render(res, filename, draw) {
   const doc = new PDFDocument({ margin: 50 });
@@ -108,37 +110,26 @@ function drawSignature(doc, record) {
   }
 }
 
-/** The full evidence for one piece of assigned work. */
+/** The signed work document. Its wording comes from workDocument.js. */
 function workRecord(res, record) {
-  render(res, 'work-record.pdf', (doc) => {
-    doc.font('Helvetica-Bold').fontSize(18).text(record.title).font('Helvetica');
-    body(doc, `Assigned by ${record.bossName} to ${record.employeeName}`);
-    body(doc, `Status: ${record.status.replaceAll('_', ' ')}`);
-    body(doc, `Dates are judged in the time zone ${record.timezone}.`);
-    heading(doc, 'Signed agreements');
-    if (!record.agreements.length) body(doc, 'None. Nothing has been agreed yet.');
-    for (const g of record.agreements) {
-      doc.moveDown(0.5);
-      const state = g.version === record.activeVersion ? 'in force' : 'replaced';
-      body(doc, `Version ${g.version} (${state}): finish by ${g.dueDate}`);
-      body(doc, `Task: ${g.terms.title}`);
-      if (g.terms.details) body(doc, `Details: ${g.terms.details}`);
-      body(doc, `Done means: ${g.terms.doneMeans}`);
-      if (g.hours) body(doc, `Estimated effort: ${g.hours} hours`);
-      if (g.note) body(doc, `Employee note: ${g.note}`);
-      body(doc, `Signed by ${record.employeeName} at ${stamp(g.signedAt)}`);
-      drawSignature(doc, g);
-      body(doc, `Approved by ${g.approvedByName} at ${stamp(g.approvedAt)}`);
-      body(doc, `SHA-256: ${g.hash}`);
+  const signedOn = record.proposal ?? record.agreements.at(-1);
+  const date = signedOn
+    ? `-signed-${new Date(signedOn.signedAt).toISOString().slice(0, 10)}`
+    : '';
+  render(res, `work${date}.pdf`, (doc) => {
+    for (const [kind, value] of workDocument(record, clock.now())) {
+      if (kind === 'title') {
+        doc.font('Helvetica-Bold').fontSize(18).text(value).font('Helvetica');
+      } else if (kind === 'heading') {
+        heading(doc, value);
+      } else if (kind === 'strong') {
+        doc.font('Helvetica-Bold').fontSize(11).text(value).font('Helvetica');
+      } else if (kind === 'signature') {
+        drawSignature(doc, value);
+      } else {
+        body(doc, value);
+      }
     }
-    heading(doc, 'History');
-    for (const e of record.events) {
-      body(doc, `${stamp(e.at)} - ${e.byName} ${e.text}`);
-      if (e.comment) body(doc, `    "${e.comment}"`);
-    }
-    doc.moveDown();
-    body(doc, 'All times are UTC.');
   });
 }
-
 module.exports = { signedProject, meetingRecord, workRecord };

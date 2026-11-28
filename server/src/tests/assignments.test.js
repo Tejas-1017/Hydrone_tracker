@@ -1,6 +1,7 @@
 const { createApp } = require('../app');
 const Assignment = require('../models/Assignment');
 const clock = require('../services/clock');
+const { workDocument } = require('../services/workDocument');
 const { useDb, makeUser } = require('./helpers');
 
 useDb();
@@ -158,6 +159,29 @@ describe('assigning work', () => {
     // The first promise is still on record with its original wording.
     expect(record.agreements[0].terms.title).toBe('Vibration test');
     expect((await estimate('2026-04-12', { termsHash: oldHash })).status).toBe(409);
+  });
+
+  it('gives the boss a dated signed document as soon as the employee signs', async () => {
+    const { boss, url, get, estimate, approve } = await setup();
+    const words = async () =>
+      workDocument(await get(), clock.now())
+        .map(([, value]) => (typeof value === 'string' ? value : ''))
+        .join('\n');
+    await estimate('2026-03-06');
+    await boss.agent
+      .get(`${url}/pdf`)
+      .expect(200)
+      .expect('Content-Disposition', /work-signed-2026-03-02\.pdf/);
+    let text = await words();
+    expect(text).toContain('Date signed: 2 March 2026');
+    expect(text).toContain('Promised finish date: 6 March 2026');
+    expect(text).toContain('Date assigned: 2 March 2026');
+    expect(text).toContain('Boss approval: not approved yet');
+    clock.set('2026-03-03T09:00:00Z');
+    await approve();
+    text = await words();
+    expect(text).toContain('Date approved: 3 March 2026');
+    expect(text).toContain('Date signed: 2 March 2026');
   });
 
   it('exports the record as a PDF', async () => {

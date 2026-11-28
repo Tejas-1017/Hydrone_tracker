@@ -53,11 +53,19 @@ export function workStatus(a) {
 
 export function dateLine(a) {
   const agreed = agreementOf(a);
-  if (agreed) return `Signed promise: finish by ${formatDay(agreed.dueDate)}`;
-  if (a.proposal) return `Proposed: ${formatDay(a.proposal.dueDate)} (not approved)`;
+  const signed = a.proposal ?? agreed;
+  const signedOn = signed
+    ? ` · signed ${new Date(signed.signedAt).toLocaleDateString(undefined, {
+        dateStyle: 'medium',
+      })}`
+    : '';
+  if (agreed) return `Finish by ${formatDay(agreed.dueDate)}${signedOn}`;
+  if (a.proposal) {
+    return `Proposed finish ${formatDay(a.proposal.dueDate)}${signedOn} (not approved)`;
+  }
   return a.neededBy
-    ? `No promise yet. Boss needs it by ${formatDay(a.neededBy)}`
-    : 'No promise yet';
+    ? `Not signed yet. Boss needs it by ${formatDay(a.neededBy)}`
+    : 'Not signed yet';
 }
 
 /** Who the work is waiting on, for someone with nothing to do. */

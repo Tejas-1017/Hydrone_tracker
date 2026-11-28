@@ -78,6 +78,60 @@ function Promise_({ record, name, heading, children }) {
   );
 }
 
+function SignedDocument({ work, url }) {
+  const { proposal, agreements, activeVersion, employeeName } = work;
+  const signed = proposal ?? agreements.at(-1);
+  return (
+    <Card className={signed ? 'border-emerald-600' : ''}>
+      <CardHeader>
+        <CardTitle className="text-lg">Signed document</CardTitle>
+        <CardDescription>
+          {signed
+            ? `${employeeName} signed on ${formatDateTime(signed.signedAt)}.`
+            : `${employeeName} has not signed yet.`}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {proposal && (
+          <Promise_
+            record={proposal}
+            name={employeeName}
+            heading="Signed, waiting for boss approval"
+          />
+        )}
+        {agreements.toReversed().map((g) => (
+          <Promise_
+            key={g.version}
+            record={g}
+            name={employeeName}
+            heading={`Version ${g.version}: ${
+              g.version === activeVersion
+                ? 'approved and locked'
+                : 'replaced (kept on record)'
+            }`}
+          >
+            <p className="text-emerald-700">
+              ✓ Approved by {g.approvedByName}, {formatDateTime(g.approvedAt)}
+            </p>
+          </Promise_>
+        ))}
+        {!activeVersion && (
+          <p className="text-sm text-muted-foreground">
+            No promise is approved right now, so this work cannot count as late.
+          </p>
+        )}
+        {signed && (
+          <Button asChild>
+            <a href={`/api${url}/pdf`}>
+              <Download /> Download signed document (PDF)
+            </a>
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function ActionCard({ title, description, children }) {
   return (
     <Card className="border-primary">
@@ -193,7 +247,7 @@ function NextActions({ work, post }) {
           }
           description="Approving locks it as the promise."
         >
-          <Promise_ record={proposal} name={work.employeeName} heading="Proposed" />
+          <p className="text-sm">Read the signed document above, then decide.</p>
           <Button onClick={() => decision(true)}>
             Approve: due {formatDay(proposal.dueDate)}
           </Button>
@@ -344,7 +398,6 @@ export default function WorkRecord() {
   const action = useAction();
   if (!data) return <Loading error={error} />;
   const work = data.assignment;
-  const agreed = agreementOf(work);
   const next = myAction(work);
 
   const post = async (path, body) => {
@@ -400,42 +453,10 @@ export default function WorkRecord() {
         </CardContent>
       </Card>
 
+      <SignedDocument work={work} url={url} />
+
       <NextActions key={work.rev} work={work} post={postSafely} />
       <Notices work={work} />
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Signed promise</CardTitle>
-          <CardDescription>
-            {agreed
-              ? 'Locked. It cannot be edited.'
-              : 'Nothing is agreed right now, so this cannot count as late.'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {work.agreements.toReversed().map((g) => (
-            <Promise_
-              key={g.version}
-              record={g}
-              name={work.employeeName}
-              heading={`Version ${g.version}: ${
-                g.version === work.activeVersion ? 'in force' : 'replaced'
-              }`}
-            >
-              <p className="text-emerald-700">
-                ✓ Approved by {g.approvedByName}, {formatDateTime(g.approvedAt)}
-              </p>
-            </Promise_>
-          ))}
-          {work.proposal && work.myRole !== 'boss' && (
-            <Promise_
-              record={work.proposal}
-              name={work.employeeName}
-              heading="Signed, waiting for boss approval"
-            />
-          )}
-        </CardContent>
-      </Card>
 
       <Card>
         <CardHeader>
@@ -456,11 +477,6 @@ export default function WorkRecord() {
               </li>
             ))}
           </ol>
-          <Button asChild variant="outline">
-            <a href={`/api${url}/pdf`}>
-              <Download /> Download proof (PDF)
-            </a>
-          </Button>
         </CardContent>
       </Card>
 

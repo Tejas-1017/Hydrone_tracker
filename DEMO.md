@@ -29,7 +29,8 @@ Sign in with the **Boss** and **Employee** buttons.
 4. **Employee:** press _Submit work_. **Boss:** approve it or send it back.
 5. **Late work:** the sample _Run the vibration test_ is overdue. The boss sends
    a late notice; the employee replies. Both stay in the history.
-6. Press _Download proof (PDF)_ for the signatures and full history.
+6. Press _Download signed document (PDF)_. It is available as soon as the employee
+   signs, and shows the dates assigned, signed, promised and approved.
 
 How lateness works: work is late if it is not submitted by the end of the signed
 date, in the time zone of the boss who assigned it. The boss's review time does
