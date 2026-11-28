@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { api } from '@/lib/api';
-import { ROLES } from '@/lib/labels';
+import { CHOOSABLE_ROLES, ROLES } from '@/lib/labels';
 
 const RESIGN = 'This changes a signed project, so everyone must sign again.';
 
@@ -111,9 +111,9 @@ export function Team({ project, members, isLead, onChange }) {
                 label="Role"
                 name="projectRole"
                 defaultValue="member"
-                options={Object.entries(ROLES).map(([value, r]) => [
+                options={CHOOSABLE_ROLES.map((value) => [
                   value,
-                  `${r.label}: ${r.help}`,
+                  `${ROLES[value].label}: ${ROLES[value].help}`,
                 ])}
               />
               <label className="flex items-center gap-2 text-sm">

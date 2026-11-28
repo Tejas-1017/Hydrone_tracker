@@ -8,7 +8,7 @@ import { useAuth } from '@/lib/auth';
 export default function NewProject() {
   const router = useRouter();
   const { user } = useAuth();
-  if (user.globalRole !== 'admin' && !user.canCreateProjects) {
+  if (user.globalRole !== 'admin' && !user.canCreateProjects && !user.canAssignWork) {
     return <ErrorNote error="You are not allowed to create projects. Ask an admin." />;
   }
   return (

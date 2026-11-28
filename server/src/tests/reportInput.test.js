@@ -32,7 +32,6 @@ function fixture(overrides = {}) {
       { userId: 'u1', name: 'Lee', projectRole: 'lead' },
       { userId: 'u2', name: 'Mia', projectRole: 'member' },
       { userId: 'u3', name: 'Ana', projectRole: 'approver' },
-      { userId: 'u4', name: 'Vic', projectRole: 'viewer' },
     ],
     checkins: [{ userId: 'u2', done: 'a', blocked: '', next: 'b' }],
     actionItems: [

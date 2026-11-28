@@ -56,35 +56,27 @@ It works like a team chat app:
 - **Assign task** (top right of an active project): what, who and by when.
 - **How it works** explains the whole process on one page.
 
-| Account            | Role            |
-| ------------------ | --------------- |
-| `lead@demo.test`   | Project lead    |
-| `member@demo.test` | Member / scribe |
-| `boss@demo.test`   | Approver (Boss) |
-| `viewer@demo.test` | Viewer          |
-| `admin@demo.test`  | Global admin    |
+| Account            | Who they are                              |
+| ------------------ | ----------------------------------------- |
+| `boss@demo.test`   | Boss: assigns work and manages projects   |
+| `member@demo.test` | Employee: estimates, signs, does the work |
 
-## 10-minute walkthrough
+The sign-in page has buttons for these two. An `admin@demo.test` account (same
+password, type it in) only decides who is a boss, on the _Access_ page. There is
+no viewer role.
 
-Use a private window if you want two people signed in at once.
+## Projects walkthrough (optional)
 
-1. **Lead:** open `# Survey drone payload`. Read the _Updates_ feed, send a
-   message, then use _Assign task_ to give the member some work.
-2. **Member:** open _My tasks_ and change that task to _Done_. The channel
-   records it.
-3. **Approver, before publishing:** in the drone project open _Meetings_, _Week
-   2_, _Report_. There is no report, because drafts are hidden.
-4. **Lead:** on Home, press _Review_. Try _Show source data_ (every number comes
-   from code) and _Edit_, then _Publish report_.
-5. **Approver:** on Home, press _Sign_ for the flight log project. It is the last
-   signature, so it locks and weekly meetings appear.
-6. **Lead:** on that project's _About_ tab, press _Change signed text_.
-   Signatures reset and everyone must sign again.
-7. **Lead:** open the battery swap draft, check _About_, then _Send for signing_.
-8. **Member:** open drone _Week 1_, _Minutes_, and add a correction. The original
-   text stays.
-9. **Viewer:** confirm you can read but not post or change anything.
-10. **Admin:** open _Access_ to choose who may create projects.
+1. **Boss:** open `# Survey drone payload`, send a message, then use _Assign
+   task_.
+2. **Employee:** open _Project tasks_ and change that task to _Done_.
+3. **Employee:** in the drone project open _Meetings_, _Week 2_, _Report_. There
+   is no report, because drafts are hidden.
+4. **Boss:** on _Project to-dos_, press _Review_, then _Publish report_.
+5. **Employee:** on _Project to-dos_, press _Sign_ for the flight log project. It
+   locks and weekly meetings appear.
+6. **Boss:** on that project's _About_ tab, press _Change signed text_. Everyone
+   must sign again.
 
 New minutes only open after a meeting's start time. To try that, the lead can
 reschedule a meeting a few minutes ahead (the _Settings_ tab).

@@ -1,6 +1,6 @@
 const { Schema, model } = require('mongoose');
 
-const PROJECT_ROLES = ['lead', 'member', 'approver', 'viewer'];
+const PROJECT_ROLES = ['lead', 'member', 'approver'];
 
 const schema = new Schema(
   {

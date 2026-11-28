@@ -16,11 +16,8 @@ import { api } from '@/lib/api';
 // Set only by `npm run demo`.
 const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD;
 const DEMO_ACCOUNTS = [
-  ['boss', 'Boss', 'Assigns work and reviews it'],
+  ['boss', 'Boss', 'Assigns work and manages everything'],
   ['member', 'Employee', 'Estimates, signs and does the work'],
-  ['lead', 'Project lead', 'Runs projects'],
-  ['viewer', 'Viewer', 'Read only'],
-  ['admin', 'Admin', 'Manages access'],
 ];
 
 export default function Login() {

@@ -19,10 +19,8 @@ const clock = require('./services/clock');
 const PASSWORD = 'demo-password';
 const ACCOUNTS = [
   { key: 'admin', name: 'Asha (admin)', about: 'grants project-creation rights' },
-  { key: 'lead', name: 'Leo (lead)', about: 'runs projects, publishes reports' },
-  { key: 'member', name: 'Mia (employee)', about: 'check-ins, tasks, scribe' },
-  { key: 'boss', name: 'Ben (boss)', about: 'assigns work, approves, reviews' },
-  { key: 'viewer', name: 'Vik (viewer)', about: 'read only' },
+  { key: 'member', name: 'Mia (employee)', about: 'estimates, signs and does the work' },
+  { key: 'boss', name: 'Ben (boss)', about: 'assigns work and manages everything' },
 ].map((a) => ({ ...a, email: `${a.key}@demo.test` }));
 
 /** One piece of assigned work in each important state. */
@@ -92,11 +90,12 @@ async function seedDemo(passwordHash) {
       email: a.email,
       passwordHash,
       globalRole: a.key === 'admin' ? 'admin' : 'user',
-      canCreateProjects: a.key === 'lead',
+      canCreateProjects: a.key === 'boss',
       canAssignWork: a.key === 'boss',
     });
   }
-  const { lead, member, boss } = users;
+  const { member, boss } = users;
+  const lead = boss; // the boss runs the projects too
   const day = (offset) =>
     localDate(new Date(clock.now().getTime() + offset * DAY_MS), 'UTC');
   const deadline = day(40);
@@ -108,17 +107,11 @@ async function seedDemo(passwordHash) {
       deadline,
       timezone: 'UTC',
     });
-    for (const [key, projectRole] of [
-      ['member', 'member'],
-      ['boss', 'approver'],
-      ['viewer', 'viewer'],
-    ]) {
-      await projects.addMember(project._id, {
-        email: users[key].email,
-        projectRole,
-        mustSign: projectRole !== 'viewer',
-      });
-    }
+    await projects.addMember(project._id, {
+      email: member.email,
+      projectRole: 'member',
+      mustSign: true,
+    });
     return project;
   }
   async function signAs(id, user) {
@@ -134,14 +127,13 @@ async function seedDemo(passwordHash) {
   // 1. A draft, ready to edit and send for sign-off.
   await create('Battery swap station', 'Design a field battery swap station.');
 
-  // 2. Waiting on one signature: sign in as the approver to lock it.
+  // 2. Waiting on one signature: sign in as the employee to lock it.
   const pending = await create(
     'Flight log analyser',
     'Parse flight logs and flag unusual motor temperatures.',
   );
   await signing.requestSignoff(pending._id);
-  await signAs(pending._id, lead);
-  await signAs(pending._id, member);
+  await signAs(pending._id, lead); // the employee's signature is still needed
 
   // 3. Active for 13 days: week 1 is finished, week 2 is tomorrow.
   clock.advanceDays(-13);
@@ -150,7 +142,7 @@ async function seedDemo(passwordHash) {
     'Integrate a mapping camera on the survey drone and complete field tests.',
   );
   await signing.requestSignoff(active._id);
-  for (const user of [lead, member, boss]) await signAs(active._id, user);
+  for (const user of [lead, member]) await signAs(active._id, user);
   const [week1, week2] = await Meeting.find({ projectId: active._id }).sort({
     scheduledAt: 1,
   });

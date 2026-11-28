@@ -1,10 +1,12 @@
 // Plain-English names for everything the API returns.
 export const ROLES = {
-  lead: { label: 'Lead', help: 'Runs the project and publishes reports' },
-  member: { label: 'Member', help: 'Sends weekly check-ins and does tasks' },
+  lead: { label: 'Boss', help: 'Manages the project and publishes reports' },
+  member: { label: 'Employee', help: 'Sends weekly check-ins and does tasks' },
   approver: { label: 'Approver', help: 'Signs off and reads reports' },
-  viewer: { label: 'Viewer', help: 'Can only read' },
 };
+
+// The roles offered on screen. The boss manages everything.
+export const CHOOSABLE_ROLES = ['member', 'lead'];
 
 export const PROJECT_STATUS = {
   draft: { label: 'Draft', tone: 'neutral' },

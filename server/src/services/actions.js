@@ -14,12 +14,8 @@ const newActionSchema = z.strictObject({
 const OPEN = ['not_started', 'in_progress', 'blocked'];
 
 async function assertAssignable(projectId, userId) {
-  const ok = await ProjectMember.exists({
-    projectId,
-    userId,
-    projectRole: { $ne: 'viewer' },
-  });
-  if (!ok) throw new HttpError(400, 'The assignee must be a non-viewer project member');
+  const ok = await ProjectMember.exists({ projectId, userId });
+  if (!ok) throw new HttpError(400, 'The assignee must be a project member');
 }
 
 /** The first scheduled meeting after `after`. */

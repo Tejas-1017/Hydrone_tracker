@@ -52,7 +52,8 @@ export function Sidebar() {
   const { projects, todos, tasks, assignments } = useWorkspace();
   const waitingWork = assignments.filter(myAction).length;
   const action = useAction();
-  const canCreate = user.globalRole === 'admin' || user.canCreateProjects;
+  const canCreate =
+    user.globalRole === 'admin' || user.canCreateProjects || user.canAssignWork;
   const openTasks = tasks.filter(
     (t) => t.status !== 'done' && t.project.status !== 'completed',
   ).length;

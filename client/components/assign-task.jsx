@@ -15,8 +15,7 @@ import {
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
-export const assignable = (members) =>
-  members.filter((m) => m.projectRole !== 'viewer').map((m) => [m.userId, m.name]);
+export const assignable = (members) => members.map((m) => [m.userId, m.name]);
 
 /** The "assign work" pop-up: what, who and by when. */
 export function AssignTask({ projectId, members, onAssigned, variant = 'default' }) {

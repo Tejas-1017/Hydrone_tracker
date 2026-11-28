@@ -91,7 +91,7 @@ export function Minutes({ base, meeting, canWrite, members, onChange }) {
   const started = hasStarted(meeting);
   const open = started && ['scheduled', 'missed'].includes(meeting.status);
   if (!open || !canWrite) {
-    let reason = 'Only the note-taker (scribe) or a lead can write the minutes.';
+    let reason = 'Only the note-taker (scribe) or the boss can write the minutes.';
     if (!started) reason = 'You can write minutes once the meeting has started.';
     else if (!open) reason = 'This meeting does not accept minutes.';
     return (

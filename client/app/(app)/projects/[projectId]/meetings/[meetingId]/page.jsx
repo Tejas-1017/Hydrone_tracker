@@ -48,14 +48,14 @@ function guidance(meeting, report, { isLead, canWrite, myRole, checkedIn }) {
   if (hasStarted(meeting)) {
     return canWrite
       ? 'The meeting has started. Write the minutes in the Minutes tab.'
-      : 'Waiting for the scribe or lead to write the minutes.';
+      : 'Waiting for the scribe or boss to write the minutes.';
   }
   if (['lead', 'member'].includes(myRole) && !checkedIn) {
     return 'Send your check-in before the meeting.';
   }
   if (report?.status === 'published') return 'The report is ready to read.';
   if (isLead && report) return 'Review the draft report, then publish it.';
-  return 'Preparation is under way. The report appears once the lead publishes it.';
+  return 'Preparation is under way. The report appears once the boss publishes it.';
 }
 
 function Settings({ base, meeting, members, onChange }) {
@@ -71,7 +71,7 @@ function Settings({ base, meeting, members, onChange }) {
     <Card>
       <CardHeader>
         <CardTitle>Meeting settings</CardTitle>
-        <CardDescription>Only leads see this.</CardDescription>
+        <CardDescription>Only the boss sees this.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <Field
@@ -84,7 +84,7 @@ function Settings({ base, meeting, members, onChange }) {
               'Scribe saved',
             )
           }
-          options={[['none', 'No scribe (a lead writes them)'], ...assignable(members)]}
+          options={[['none', 'No scribe (the boss writes them)'], ...assignable(members)]}
         />
         {meeting.status === 'scheduled' && (
           <>
@@ -140,8 +140,7 @@ function MeetingView() {
   if (!data) return <Loading error={error} />;
   const { project, meeting, members, myRole, checkins, actionItems, report } = data;
   const isLead = myRole === 'lead';
-  const canWrite =
-    isLead || (myRole !== null && myRole !== 'viewer' && meeting.scribeId === user.id);
+  const canWrite = isLead || (myRole !== null && meeting.scribeId === user.id);
   const canCheckIn = ['lead', 'member'].includes(myRole) && project.status === 'active';
   const checkedIn = checkins.some((c) => c.userId?._id === user.id);
 

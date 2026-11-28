@@ -193,7 +193,6 @@ function TaskBoard({ projectId, tasks, myRole, done }) {
                 canEdit={
                   !done &&
                   Boolean(myRole) &&
-                  myRole !== 'viewer' &&
                   (myRole === 'lead' || task.assigneeId?._id === user.id)
                 }
                 onChange={() => {}}
@@ -258,7 +257,7 @@ function Channel() {
   if (status === 'draft') {
     notice = isLead
       ? 'This is a draft. Check the text and team, then send it for signing.'
-      : 'The lead is still writing this project.';
+      : 'The boss is still writing this project.';
   } else if (status === 'pending_signatures') {
     notice = mustSign
       ? 'Your signature is needed. Read the agreement and sign it.'
@@ -320,7 +319,7 @@ function Channel() {
       <TabsContent value="updates" className="min-h-0 flex-1">
         <Feed
           projectId={projectId}
-          canPost={Boolean(myRole) && myRole !== 'viewer'}
+          canPost={Boolean(myRole)}
           actions={
             isActive && next && ['lead', 'member'].includes(myRole) ? (
               <Button asChild variant="outline" size="sm">

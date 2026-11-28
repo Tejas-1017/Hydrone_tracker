@@ -97,7 +97,7 @@ router.get('/meetings/:meetingId/minutes', canView, loadMeeting, async (req, res
 
 function assertWriter(req) {
   if (!minutesService.canWrite(req.meeting, req.membership)) {
-    throw new HttpError(403, 'Only the assigned scribe or a lead can write minutes');
+    throw new HttpError(403, 'Only the assigned scribe or the boss can write minutes');
   }
 }
 

@@ -161,7 +161,7 @@ export function ReportPanel({ base, report, isLead, canGenerate, onChange }) {
           <CardDescription>
             {isLead
               ? 'A draft is written automatically 24 hours before the meeting.'
-              : 'You will see the report here once the lead publishes it.'}
+              : 'You will see the report here once the boss publishes it.'}
           </CardDescription>
         </CardHeader>
         {isLead && <CardContent>{generate}</CardContent>}
@@ -177,13 +177,13 @@ export function ReportPanel({ base, report, isLead, canGenerate, onChange }) {
           Progress report
           <Status {...HEALTH[report.generatedJson.status]} />
           <Status
-            label={isDraft ? 'Draft: only leads can see it' : 'Published'}
+            label={isDraft ? 'Draft: only the boss can see it' : 'Published'}
             tone={isDraft ? 'warn' : 'good'}
           />
         </CardTitle>
         <CardDescription>
           Written by {report.model}
-          {report.editedBy && ', then edited by a lead'}
+          {report.editedBy && ', then edited by the boss'}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

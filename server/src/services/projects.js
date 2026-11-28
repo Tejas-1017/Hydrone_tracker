@@ -32,14 +32,8 @@ function assertFutureDeadline({ deadline, timezone }) {
   }
 }
 
-function assertCanSign({ projectRole, mustSign }) {
-  if (mustSign && projectRole === 'viewer') {
-    throw new HttpError(400, 'Viewers cannot be required to sign');
-  }
-}
-
 async function createProject(user, input) {
-  if (user.globalRole !== 'admin' && !user.canCreateProjects) {
+  if (user.globalRole !== 'admin' && !user.canCreateProjects && !user.canAssignWork) {
     throw new HttpError(403, 'You are not allowed to create projects');
   }
   assertFutureDeadline(input);
@@ -54,7 +48,6 @@ async function createProject(user, input) {
 }
 
 async function addMember(projectId, input) {
-  assertCanSign(input);
   const user = await User.findOne({ email: input.email });
   if (!user) throw new HttpError(404, 'No registered user has that email');
   try {
@@ -78,11 +71,10 @@ async function assertKeepsALead(projectId, member, nextRole) {
     projectRole: 'lead',
     _id: { $ne: member._id },
   });
-  if (!others) throw new HttpError(409, 'A project needs at least one lead');
+  if (!others) throw new HttpError(409, 'A project needs at least one boss');
 }
 
 async function updateMember(projectId, userId, input) {
-  assertCanSign(input);
   const member = await ProjectMember.findOne({ projectId, userId });
   if (!member) throw new HttpError(404, 'Member not found');
   await assertKeepsALead(projectId, member, input.projectRole);

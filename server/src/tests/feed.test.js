@@ -16,15 +16,14 @@ const feed = async (user, url) =>
   (await user.agent.get(`${url}/feed`).expect(200)).body.items;
 
 describe('project feed', () => {
-  it('lets the team chat; viewers read only and outsiders see nothing', async () => {
-    const { lead, approver, viewer, url } = await setup();
+  it('lets the team chat and shows outsiders nothing', async () => {
+    const { lead, approver, url } = await setup();
     const outsider = await makeUser(app, 'outsider');
     await approver.agent.post(`${url}/messages`).send({ text: 'Hello' }).expect(201);
-    await viewer.agent.post(`${url}/messages`).send({ text: 'x' }).expect(403);
     await outsider.agent.post(`${url}/messages`).send({ text: 'x' }).expect(403);
     await outsider.agent.get(`${url}/feed`).expect(403);
     await lead.agent.post(`${url}/messages`).send({ text: '   ' }).expect(400);
-    const messages = (await feed(viewer, url)).filter((i) => i.type === 'message');
+    const messages = (await feed(lead, url)).filter((i) => i.type === 'message');
     expect(messages.map((m) => [m.actor.name, m.text])).toEqual([['approver', 'Hello']]);
   });
 

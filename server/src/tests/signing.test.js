@@ -1,7 +1,7 @@
 const { createApp } = require('../app');
 const Project = require('../models/Project');
 const Signature = require('../models/Signature');
-const { useDb, makeProject } = require('./helpers');
+const { useDb, makeProject, makeUser } = require('./helpers');
 
 useDb();
 const app = createApp();
@@ -16,10 +16,11 @@ describe('signing', () => {
     expect(res.body.project.status).toBe('pending_signatures');
   });
 
-  it('rejects a hash mismatch, non-signers and viewers', async () => {
-    const { sign, lead, viewer } = await makeProject(app);
+  it('rejects a hash mismatch, and non-signers', async () => {
+    const { sign, lead, url } = await makeProject(app);
+    const outsider = await makeUser(app, 'outsider');
     expect((await sign(lead, { documentHash: 'a'.repeat(64) })).status).toBe(409);
-    expect((await sign(viewer)).status).toBe(403);
+    await outsider.agent.post(`${url}/signatures`).send({}).expect(403);
     expect(await Signature.countDocuments()).toBe(0);
   });
 

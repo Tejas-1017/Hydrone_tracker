@@ -74,11 +74,11 @@ describe('LLM contract', () => {
 });
 
 describe('report workflow', () => {
-  it('hides drafts from approvers, viewers and members until published', async () => {
-    const { lead, approver, viewer, member, path } = await setup();
+  it('hides drafts from approvers and members until published', async () => {
+    const { lead, approver, member, path } = await setup();
     await approver.agent.post(`${path}/generate`).expect(403);
     await lead.agent.post(`${path}/generate`).expect(201);
-    for (const user of [approver, viewer, member]) {
+    for (const user of [approver, member]) {
       await user.agent.get(path).expect(404);
     }
     await approver.agent.get(path.replace(/report$/, 'pdf')).expect(404);
@@ -94,7 +94,6 @@ describe('report workflow', () => {
     expect(res.body.report.generatedJson.summary).toBe('edited');
     expect(res.body.report.editedBy).toBe(lead.id);
     expect(res.body.report.inputJson.meeting.weekNumber).toBe(1);
-    await viewer.agent.get(path).expect(200);
     await lead.agent.put(path).send(good).expect(409);
     await lead.agent.post(`${path}/generate`).expect(409);
   });

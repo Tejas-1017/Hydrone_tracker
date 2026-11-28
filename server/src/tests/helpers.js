@@ -42,7 +42,6 @@ async function makeProject(app, overrides = {}) {
   const lead = await makeUser(app, 'lead', { canCreateProjects: true });
   const member = await makeUser(app, 'member');
   const approver = await makeUser(app, 'approver');
-  const viewer = await makeUser(app, 'viewer');
   const created = await lead.agent
     .post('/api/projects')
     .send({ title: 'T', description: 'D', deadline: '2099-01-01', ...overrides })
@@ -52,11 +51,10 @@ async function makeProject(app, overrides = {}) {
   for (const [user, projectRole] of [
     [member, 'member'],
     [approver, 'approver'],
-    [viewer, 'viewer'],
   ]) {
     await lead.agent
       .post(`${url}/members`)
-      .send({ email: user.email, projectRole, mustSign: projectRole !== 'viewer' })
+      .send({ email: user.email, projectRole, mustSign: true })
       .expect(201);
   }
   const res = await lead.agent.post(`${url}/request-signoff`).expect(200);
@@ -79,7 +77,6 @@ async function makeProject(app, overrides = {}) {
     lead,
     member,
     approver,
-    viewer,
     id,
     url,
     sign,

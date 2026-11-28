@@ -20,9 +20,7 @@ function UserList() {
     <Card>
       <CardHeader>
         <CardTitle className="text-lg">Who can do what</CardTitle>
-        <CardDescription>
-          Whoever creates a project becomes its lead. Admins can always create.
-        </CardDescription>
+        <CardDescription>A boss gives out work and manages projects.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {data.users.map((u) => (
@@ -30,29 +28,23 @@ function UserList() {
             <p>
               <strong>{u.name}</strong> · {u.email}
             </p>
-            <div className="flex flex-wrap gap-4">
-              {[
-                ['canAssignWork', 'Boss: can assign work'],
-                ['canCreateProjects', 'Can create projects'],
-              ].map(([flag, label]) => (
-                <label key={flag} className="flex items-center gap-2">
-                  <Checkbox
-                    checked={u.globalRole === 'admin' || Boolean(u[flag])}
-                    disabled={u.globalRole === 'admin' || action.busy}
-                    onCheckedChange={(checked) =>
-                      action.run(async () => {
-                        await api(`/users/${u.id}`, {
-                          method: 'PATCH',
-                          body: { [flag]: checked === true },
-                        });
-                        await reload();
-                      }, 'Saved')
-                    }
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
+            <label className="flex items-center gap-2">
+              <Checkbox
+                checked={u.globalRole === 'admin' || Boolean(u.canAssignWork)}
+                disabled={u.globalRole === 'admin' || action.busy}
+                onCheckedChange={(checked) =>
+                  action.run(async () => {
+                    const boss = checked === true;
+                    await api(`/users/${u.id}`, {
+                      method: 'PATCH',
+                      body: { canAssignWork: boss, canCreateProjects: boss },
+                    });
+                    await reload();
+                  }, 'Saved')
+                }
+              />
+              Boss: can assign work and create projects (everyone else is an employee)
+            </label>
           </div>
         ))}
       </CardContent>

@@ -16,7 +16,6 @@ router.get('/feed', canView, async (req, res) => {
   res.json({ items: await buildFeed(req.params.projectId, { isLead }) });
 });
 
-// Viewers are read-only.
 router.post(
   '/messages',
   requireProjectRole(['lead', 'member', 'approver']),

@@ -151,7 +151,7 @@ router.post('/actions', requireProjectRole(['lead', 'member']), async (req, res)
 
 router.patch(
   '/actions/:actionId',
-  requireProjectRole(ProjectMember.PROJECT_ROLES.filter((r) => r !== 'viewer')),
+  requireProjectRole(ProjectMember.PROJECT_ROLES),
   async (req, res) => {
     const input = parse(
       z.strictObject({ status: z.enum(ActionItem.STATUSES) }),
@@ -163,7 +163,7 @@ router.patch(
     if (!item) throw new HttpError(404, 'Action item not found');
     const own = String(item.assigneeId) === String(req.user._id);
     if (!own && req.membership.projectRole !== 'lead') {
-      throw new HttpError(403, 'Only the assignee or a lead can update this item');
+      throw new HttpError(403, 'Only the assignee or the boss can update this item');
     }
     if (await Project.exists({ _id: projectId, status: 'completed' })) {
       throw new HttpError(409, 'The project is completed');

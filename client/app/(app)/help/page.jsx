@@ -1,10 +1,10 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ROLES } from '@/lib/labels';
+import { CHOOSABLE_ROLES, ROLES } from '@/lib/labels';
 
 const STAGES = [
   [
     'Write the project',
-    'The lead writes what will be done, sets a deadline and adds people.',
+    'The boss writes what will be done, sets a deadline and adds people.',
   ],
   [
     'Everyone signs',
@@ -16,11 +16,11 @@ const STAGES = [
   ],
   [
     'Progress report',
-    'A draft is written 24 hours before the meeting. The lead checks it and publishes it.',
+    'A draft is written 24 hours before the meeting. The boss checks it and publishes it.',
   ],
   [
     'Meeting and minutes',
-    'The scribe or lead records what happened. Minutes are then locked.',
+    'The scribe or boss records what happened. Minutes are then locked.',
   ],
 ];
 
@@ -77,12 +77,14 @@ export default function Help() {
         </CardHeader>
         <CardContent>
           <dl className="space-y-2 text-sm">
-            {Object.values(ROLES).map((role) => (
-              <div key={role.label} className="flex gap-3">
-                <dt className="w-24 shrink-0 font-semibold">{role.label}</dt>
-                <dd>{role.help}</dd>
-              </div>
-            ))}
+            {CHOOSABLE_ROLES.map((key) => ROLES[key])
+              .reverse()
+              .map((role) => (
+                <div key={role.label} className="flex gap-3">
+                  <dt className="w-24 shrink-0 font-semibold">{role.label}</dt>
+                  <dd>{role.help}</dd>
+                </div>
+              ))}
           </dl>
         </CardContent>
       </Card>

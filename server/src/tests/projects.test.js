@@ -50,12 +50,12 @@ describe('projects', () => {
     }
   });
 
-  it('keeps at least one lead and blocks signing viewers', async () => {
+  it('keeps at least one lead and has no viewer role', async () => {
     const { lead, member, url } = await setup();
     await lead.agent.delete(`${url}/members/${lead.id}`).expect(409);
     await lead.agent
       .patch(`${url}/members/${member.id}`)
-      .send({ projectRole: 'viewer', mustSign: true })
+      .send({ projectRole: 'viewer', mustSign: false })
       .expect(400);
   });
 

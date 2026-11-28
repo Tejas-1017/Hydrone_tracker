@@ -105,9 +105,6 @@ function amend(projectId, input) {
     }
     const upserts = [];
     for (const { email, projectRole, mustSign } of upsertMembers) {
-      if (mustSign && projectRole === 'viewer') {
-        throw new HttpError(400, 'Viewers cannot be required to sign');
-      }
       const user = await User.findOne({ email });
       if (!user) throw new HttpError(404, `No registered user: ${email}`);
       const member = { userId: user._id, projectRole, mustSign };
