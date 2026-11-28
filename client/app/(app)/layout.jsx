@@ -6,7 +6,7 @@ import { Menu } from 'lucide-react';
 import { Loading } from '@/components/shared';
 import { Sidebar } from '@/components/sidebar';
 import { Button } from '@/components/ui/button';
-import { api } from '@/lib/api';
+import { api, setScreenUser } from '@/lib/api';
 import { AuthContext } from '@/lib/auth';
 import { loadWorkspace } from '@/lib/todos';
 import { WorkspaceContext } from '@/lib/workspace';
@@ -25,12 +25,36 @@ export default function AppLayout({ children }) {
   // The server enforces access; this only sends signed-out visitors to sign in.
   useEffect(() => {
     api('/auth/me')
-      .then((data) => setUser(data.user))
+      .then((data) => {
+        setScreenUser(data.user.id);
+        setUser(data.user);
+      })
       .catch((err) => {
         if (err.status === 401) router.replace('/login');
         else setError('Cannot reach the server. Is it running?');
       });
   }, [router]);
+
+  // Coming back to this tab: if someone else signed in meanwhile, start again.
+  useEffect(() => {
+    if (!user) return undefined;
+    const check = () => {
+      if (document.hidden) return;
+      api('/auth/me')
+        .then((data) => {
+          if (data.user.id !== user.id) window.location.assign('/');
+        })
+        .catch((err) => {
+          if (err.status === 401) router.replace('/login');
+        });
+    };
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [user, router]);
 
   const refresh = useCallback(() => {
     if (!user) return;

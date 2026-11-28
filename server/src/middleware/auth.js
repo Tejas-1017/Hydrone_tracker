@@ -18,6 +18,14 @@ async function requireAuth(req, res, next) {
   // Load fresh so role changes and deletions apply immediately.
   const user = await User.findById(payload.sub);
   if (!user) throw new HttpError(401, 'Not signed in');
+  // The web app says which user its screen shows. Tabs share one cookie, so
+  // after another sign-in an old tab must not read or act as the new user.
+  const shown = req.get('x-screen-user');
+  if (shown && shown !== String(user._id)) {
+    throw new HttpError(409, 'Another account signed in. Reloading this page.', {
+      reason: 'user_changed',
+    });
+  }
   req.user = user;
   next();
 }

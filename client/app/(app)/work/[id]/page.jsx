@@ -426,6 +426,15 @@ export default function WorkRecord() {
         {work.status !== 'cancelled' && (
           <Steps steps={STEPS} current={stepOf(work.status)} />
         )}
+        <p
+          className={`rounded-lg p-3 text-sm font-semibold text-white ${
+            work.myRole === 'boss' ? 'bg-indigo-900' : 'bg-emerald-800'
+          }`}
+        >
+          {work.myRole === 'boss' && 'BOSS VIEW: you gave out this work.'}
+          {work.myRole === 'employee' && 'EMPLOYEE VIEW: this work is yours to do.'}
+          {work.myRole === 'admin' && 'ADMIN VIEW: read only.'}
+        </p>
         <p className="rounded-lg bg-blue-50 p-3 text-sm font-medium">
           {next
             ? `Your turn: ${next}.`

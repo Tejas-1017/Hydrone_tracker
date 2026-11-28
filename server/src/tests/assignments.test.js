@@ -53,6 +53,24 @@ describe('assigning work', () => {
     await employee.agent.get(url).expect(200);
   });
 
+  it('refuses a screen that shows a different user from the signed-in one', async () => {
+    const { boss, employee, url, get, estimate, approve } = await setup();
+    await estimate('2026-03-06');
+    await approve();
+    // A tab still showing the boss, while the cookie now belongs to the employee.
+    const res = await employee.agent
+      .post(`${url}/submit`)
+      .set('X-Screen-User', boss.id)
+      .send({ note: 'Done' })
+      .expect(409);
+    expect(res.body.details).toEqual({ reason: 'user_changed' });
+    await employee.agent.get(url).set('X-Screen-User', boss.id).expect(409);
+    expect((await get()).status).toBe('in_progress');
+    await employee.agent.get(url).set('X-Screen-User', employee.id).expect(200);
+    // And the boss can never submit, whatever the screen says.
+    await boss.agent.post(`${url}/submit`).send({ note: 'Done' }).expect(403);
+  });
+
   it('only the employee signs, only the boss approves', async () => {
     const { boss, employee, url, get, estimate } = await setup();
     await boss.agent.post(`${url}/estimate`).send({}).expect(403);

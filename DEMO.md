@@ -21,6 +21,9 @@ all accounts use the password `demo-password`.
 
 Sign in with the **Boss** and **Employee** buttons.
 
+To have both signed in at once, use a normal window for one and a **private
+(incognito) window** for the other. Tabs in the same window share one sign-in.
+
 1. **Boss:** press _Assign work_, choose Mia, describe the task and what counts
    as done.
 2. **Employee:** open it, pick your own finish date, tick your promise and sign.
