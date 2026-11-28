@@ -225,30 +225,62 @@ function NextActions({ work, post }) {
           </div>
         </ActionCard>
       )}
-      {(work.overdue || work.submittedLate) && (
-        <ActionCard
-          title="This work is late"
-          description={`The signed date was ${formatDay(agreementOf(work).dueDate)}.`}
-        >
-          <Form
-            onSubmit={(body) => post('late-notice', body)}
-            submitLabel="Send late notice"
-            success="Notice sent"
-            reset
+      {(work.overdue || work.submittedLate) &&
+        !notices.some((n) => n.dueDate === agreementOf(work).dueDate) && (
+          <ActionCard
+            title="This work is late"
+            description={`The signed date was ${formatDay(agreementOf(work).dueDate)}.`}
           >
-            <Field
-              label="Message to the employee"
-              name="message"
-              multiline
-              defaultValue={`You agreed to finish "${work.title}" by ${formatDay(
-                agreementOf(work).dueDate,
-              )}. It is late. Please explain.`}
-              required
-            />
-          </Form>
-        </ActionCard>
-      )}
+            <Form
+              onSubmit={(body) => post('late-notice', body)}
+              submitLabel="Send late notice"
+              success="Notice sent"
+              reset
+            >
+              <Field
+                label="Message to the employee"
+                name="message"
+                multiline
+                defaultValue={`You agreed to finish "${work.title}" by ${formatDay(
+                  agreementOf(work).dueDate,
+                )}. It is late. Please explain.`}
+                required
+              />
+            </Form>
+          </ActionCard>
+        )}
     </>
+  );
+}
+
+function Notices({ work }) {
+  if (!work.notices.length) return null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Late notices</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {work.notices.map((n) => (
+          <div key={n._id} className="space-y-2 rounded-lg border p-3 text-sm">
+            <p className="text-emerald-700">
+              ✓ Sent by {work.bossName}, {formatDateTime(n.sentAt)}
+            </p>
+            <p className="rounded bg-red-50 p-2 text-red-900">{n.message}</p>
+            {n.repliedAt ? (
+              <p className="rounded bg-slate-100 p-2">
+                <strong>
+                  {work.employeeName} replied, {formatDateTime(n.repliedAt)}:
+                </strong>{' '}
+                {n.reply}
+              </p>
+            ) : (
+              <p className="text-amber-700">No reply yet.</p>
+            )}
+          </div>
+        ))}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -369,6 +401,7 @@ export default function WorkRecord() {
       </Card>
 
       <NextActions key={work.rev} work={work} post={postSafely} />
+      <Notices work={work} />
 
       <Card>
         <CardHeader>

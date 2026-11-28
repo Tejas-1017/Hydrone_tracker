@@ -33,6 +33,9 @@ export function myAction(a) {
 
 export function workStatus(a) {
   if (a.overdue) return { label: 'Overdue', tone: 'bad' };
+  if (a.status === 'submitted' && a.submittedLate) {
+    return { label: 'Submitted late, waiting for review', tone: 'warn' };
+  }
   if (a.status === 'completed') {
     return a.submittedLate
       ? { label: 'Completed late', tone: 'warn' }
@@ -60,10 +63,10 @@ export function dateLine(a) {
 /** Who the work is waiting on, for someone with nothing to do. */
 export function waitingText(a) {
   if (['awaiting_approval', 'submitted'].includes(a.status)) {
-    return `Waiting for ${a.bossName} (boss).`;
+    return `Waiting for ${a.bossName}.`;
   }
   if (a.status === 'declined') return `Waiting for ${a.bossName} to change the task.`;
-  return `Waiting for ${a.employeeName} (employee).`;
+  return `Waiting for ${a.employeeName}.`;
 }
 
 export const STEPS = [
