@@ -2,6 +2,7 @@ const { z } = require('zod');
 const WorkMeeting = require('../models/WorkMeeting');
 const User = require('../models/User');
 const { notify } = require('./notify');
+const zoom = require('./zoom');
 const { HttpError } = require('./http');
 const { DAY_MS, localDate, isTimeZone } = require('./dates');
 const clock = require('./clock');
@@ -9,12 +10,14 @@ const clock = require('./clock');
 const HOUR_MS = 3600 * 1000;
 const WEEK_MS = 7 * DAY_MS;
 
-const meetingSchema = z.strictObject({
+const meetingFields = z.strictObject({
+  createZoom: z.boolean().default(false),
   title: z.string().trim().min(1).max(200),
   // https only, so a stored link can never run script when clicked.
   link: z
     .url({ protocol: /^https$/, error: 'Paste a full link starting with https://' })
-    .max(1000),
+    .max(1000)
+    .optional(),
   notes: z.string().trim().max(2000).default(''),
   startsAt: z.iso.datetime({ offset: true }),
   timezone: z.string().refine(isTimeZone, 'Unknown time zone'),
@@ -24,6 +27,10 @@ const meetingSchema = z.strictObject({
     .array(z.string().regex(/^[a-f\d]{24}$/i))
     .min(1, 'Choose at least one person')
     .max(100),
+});
+const meetingSchema = meetingFields.refine((m) => m.createZoom || m.link, {
+  path: ['link'],
+  message: 'Paste the meeting link',
 });
 
 /**
@@ -79,10 +86,26 @@ async function checkInput(input) {
 const weekly = (m) => (m.repeat === 'weekly' ? 'Repeats every week.\n' : '');
 
 async function create(organiser, input) {
-  const meeting = await WorkMeeting.create({
-    ...(await checkInput(input)),
-    organiserId: organiser._id,
-  });
+  const { createZoom, ...details } = await checkInput(input);
+  let zoomMeeting = null;
+  if (createZoom) {
+    if (!zoom.isConfigured()) throw new HttpError(400, 'Zoom is not connected yet');
+    zoomMeeting = await zoom.createMeeting(details);
+  }
+  let meeting;
+  try {
+    meeting = await WorkMeeting.create({
+      ...details,
+      ...(zoomMeeting && {
+        link: zoomMeeting.joinUrl,
+        zoomMeetingId: zoomMeeting.id,
+      }),
+      organiserId: organiser._id,
+    });
+  } catch (err) {
+    if (zoomMeeting) await zoom.deleteMeeting(zoomMeeting.id).catch(() => {});
+    throw err;
+  }
   await tellEveryone(
     meeting,
     `Meeting scheduled: ${meeting.title}`,
@@ -92,9 +115,19 @@ async function create(organiser, input) {
 }
 
 async function update(id, input) {
+  const { createZoom, ...details } = await checkInput(input);
+  const current = await WorkMeeting.findOne({ _id: id, status: 'active' });
+  if (!current) throw new HttpError(409, 'This meeting is cancelled');
+  if (current.zoomMeetingId) {
+    // Zoom first: if it refuses, nothing here changes.
+    await zoom.updateMeeting(current.zoomMeetingId, details);
+    details.link = current.link;
+  } else if (createZoom) {
+    throw new HttpError(400, 'Schedule a new meeting to create it in Zoom');
+  }
   const meeting = await WorkMeeting.findOneAndUpdate(
     { _id: id, status: 'active' },
-    await checkInput(input),
+    details,
     { returnDocument: 'after', runValidators: true },
   );
   if (!meeting) throw new HttpError(409, 'This meeting is cancelled');
@@ -113,6 +146,11 @@ async function cancel(id) {
     { returnDocument: 'after' },
   );
   if (!meeting) throw new HttpError(409, 'This meeting is already cancelled');
+  if (meeting.zoomMeetingId) {
+    await zoom.deleteMeeting(meeting.zoomMeetingId).catch(() => {
+      console.error('Cancelled here, but delete the meeting in Zoom by hand.');
+    });
+  }
   await tellEveryone(
     meeting,
     `Meeting cancelled: ${meeting.title}`,

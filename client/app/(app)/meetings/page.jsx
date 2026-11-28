@@ -18,7 +18,14 @@ function toLocalInput(iso) {
 }
 
 function MeetingForm({ meeting, onSaved }) {
-  const { data, error } = useLoad(() => api('/assignments/people'), []);
+  const { data, error } = useLoad(
+    () =>
+      Promise.all([api('/assignments/people'), api('/meetings/options')]).then(
+        ([people, options]) => ({ ...people, ...options }),
+      ),
+    [],
+  );
+  const [autoZoom, setAutoZoom] = useState(false);
   if (!data) return <Loading error={error} />;
   const chosen = new Set(meeting?.attendees.map((a) => a.id));
 
@@ -31,7 +38,7 @@ function MeetingForm({ meeting, onSaved }) {
       method: meeting ? 'PUT' : 'POST',
       body: {
         title: form.title,
-        link: form.link.trim(),
+        ...(autoZoom ? { createZoom: true } : { link: form.link.trim() }),
         notes: form.notes,
         startsAt: new Date(form.startsAt).toISOString(),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -50,15 +57,33 @@ function MeetingForm({ meeting, onSaved }) {
       success="Meeting saved"
     >
       <Field label="Meeting name" name="title" defaultValue={meeting?.title} required />
-      <Field
-        label="Zoom, Google Meet or Teams link"
-        name="link"
-        type="url"
-        placeholder="https://zoom.us/j/…"
-        hint="Create the meeting there first, then paste its link. For a weekly meeting, use a link that stays valid every week."
-        defaultValue={meeting?.link}
-        required
-      />
+      {!meeting && data.zoomEnabled && (
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox
+            checked={autoZoom}
+            onCheckedChange={(value) => setAutoZoom(value === true)}
+          />
+          Create the Zoom meeting for me
+        </label>
+      )}
+      {meeting?.zoomMeetingId ? (
+        <>
+          <p className="text-sm">This meeting was created in Zoom; its link stays.</p>
+          <input type="hidden" name="link" value={meeting.link} />
+        </>
+      ) : (
+        !autoZoom && (
+          <Field
+            label="Zoom, Google Meet or Teams link"
+            name="link"
+            type="url"
+            placeholder="https://zoom.us/j/…"
+            hint="Create the meeting there first, then paste its link. For a weekly meeting, use a link that stays valid every week."
+            defaultValue={meeting?.link}
+            required
+          />
+        )
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field
           label="First date and time"

@@ -7,6 +7,8 @@ const schema = new Schema(
     attendeeIds: [{ type: Schema.Types.ObjectId, ref: 'User' }],
     title: { type: String, required: true },
     link: { type: String, required: true },
+    // Set when the app created the meeting in Zoom.
+    zoomMeetingId: { type: String, default: null },
     notes: { type: String, default: '' },
     startsAt: { type: Date, required: true }, // the first meeting
     timezone: { type: String, required: true },

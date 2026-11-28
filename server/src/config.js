@@ -21,6 +21,12 @@ const schema = z.object({
   MAIL_FROM: z.string().default(''),
   WHATSAPP_API_URL: z.string().default(''),
   WHATSAPP_API_TOKEN: z.string().default(''),
+  WHATSAPP_SESSION_ID: z.string().default(''),
+  ZOOM_ACCOUNT_ID: z.string().default(''),
+  ZOOM_CLIENT_ID: z.string().default(''),
+  ZOOM_CLIENT_SECRET: z.string().default(''),
+  // The Zoom user who hosts: "me" or their Zoom email.
+  ZOOM_USER: z.string().default('me'),
 });
 
 const env = { ...process.env };

@@ -7,6 +7,9 @@ LLM progress reports and locked minutes. The phase plan is in `build.md`.
 [DEMO.md](DEMO.md). It also lists the decisions to confirm and what is needed
 before real use.
 
+To connect WhatsApp (OpenWA), email and Zoom, see
+[SETUP-INTEGRATIONS.md](SETUP-INTEGRATIONS.md).
+
 ## Requirements
 
 - Node.js 22+

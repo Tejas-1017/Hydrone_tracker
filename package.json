@@ -10,6 +10,8 @@
     "dev:client": "npm run dev -w client",
     "test": "npm test -w server",
     "demo": "npm run demo -w server",
+    "demo:live": "npm run demo -w server -- --live",
+    "send-test": "npm run send-test -w server --",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

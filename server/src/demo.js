@@ -13,10 +13,24 @@ Object.assign(process.env, {
   LLM_OFFLINE: '1',
   API_URL: 'http://127.0.0.1:4000',
   NEXT_TELEMETRY_DISABLED: '1',
-  SMTP_HOST: '',
-  WHATSAPP_API_URL: '',
-  WHATSAPP_API_TOKEN: '',
 });
+
+// By default nothing real is sent or created. `npm run demo:live` uses the email,
+// WhatsApp and Zoom settings in server/.env.
+const LIVE = process.argv.includes('--live');
+if (!LIVE) {
+  for (const key of [
+    'SMTP_HOST',
+    'WHATSAPP_API_URL',
+    'WHATSAPP_API_TOKEN',
+    'WHATSAPP_SESSION_ID',
+    'ZOOM_ACCOUNT_ID',
+    'ZOOM_CLIENT_ID',
+    'ZOOM_CLIENT_SECRET',
+  ]) {
+    process.env[key] = '';
+  }
+}
 
 const bcrypt = require('bcryptjs');
 const { MongoMemoryServer } = require('mongodb-memory-server');
@@ -49,6 +63,8 @@ async function main() {
   });
 
   console.log('\nDemo ready: open http://localhost:5173');
+  if (LIVE)
+    console.log('LIVE MODE: real WhatsApp, email and Zoom if set in server/.env.');
   console.log(`Password for every account: ${PASSWORD}`);
   for (const a of ACCOUNTS) console.log(`  ${a.email.padEnd(22)} ${a.about}`);
   console.log(

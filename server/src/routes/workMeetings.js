@@ -4,6 +4,7 @@ const User = require('../models/User');
 const { requireAuth } = require('../middleware/auth');
 const { HttpError, parse, objectId } = require('../services/http');
 const service = require('../services/workMeetings');
+const zoom = require('../services/zoom');
 const clock = require('../services/clock');
 
 const router = Router();
@@ -50,6 +51,8 @@ async function present(meetings, viewer) {
     nextAt: service.nextOccurrence(m, from),
   }));
 }
+
+router.get('/options', (req, res) => res.json({ zoomEnabled: zoom.isConfigured() }));
 
 router.get('/', async (req, res) => {
   const meetings = await WorkMeeting.find({

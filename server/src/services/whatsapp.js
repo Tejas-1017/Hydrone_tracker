@@ -1,28 +1,35 @@
-// The only file that knows the WhatsApp provider. Until the provider is chosen,
-// it sends a generic request: POST WHATSAPP_API_URL with
-//   Authorization: Bearer WHATSAPP_API_TOKEN
-//   {"to": "+919999999999", "message": "..."}
-// Change `request` below to match the provider's documentation.
+// The only file that knows the WhatsApp provider: OpenWA
+// (https://github.com/rmyndharis/OpenWA), a self-hosted, UNOFFICIAL gateway.
+// To use another provider, change `request`.
 const config = require('../config');
 
-const isConfigured = () => Boolean(config.WHATSAPP_API_URL && config.WHATSAPP_API_TOKEN);
+const isConfigured = () =>
+  Boolean(
+    config.WHATSAPP_API_URL && config.WHATSAPP_API_TOKEN && config.WHATSAPP_SESSION_ID,
+  );
 
 function request({ to, message }) {
+  const base = config.WHATSAPP_API_URL.replace(/\/+$/, '');
+  const session = encodeURIComponent(config.WHATSAPP_SESSION_ID);
   return {
-    url: config.WHATSAPP_API_URL,
+    url: `${base}/api/sessions/${session}/messages/send-text`,
     options: {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${config.WHATSAPP_API_TOKEN}`,
+        'X-API-Key': config.WHATSAPP_API_TOKEN,
       },
-      body: JSON.stringify({ to, message }),
-      signal: AbortSignal.timeout(10_000),
+      body: JSON.stringify({
+        // "+91 99..." becomes "9199...@c.us".
+        chatId: `${to.replace(/\D/g, '')}@c.us`,
+        text: message.slice(0, 4096),
+      }),
+      signal: AbortSignal.timeout(15_000),
     },
   };
 }
 
-/** Throws if the provider refuses, so reminders are retried. */
+/** Throws if the gateway refuses, so reminders are retried. */
 async function send(message) {
   if (!isConfigured()) {
     if (config.NODE_ENV !== 'test') {
@@ -33,7 +40,7 @@ async function send(message) {
   }
   const { url, options } = request(message);
   const response = await fetch(url, options);
-  if (!response.ok) throw new Error(`WhatsApp provider replied ${response.status}`);
+  if (!response.ok) throw new Error(`WhatsApp gateway replied ${response.status}`);
 }
 
-module.exports = { send, isConfigured };
+module.exports = { send, isConfigured, request };
