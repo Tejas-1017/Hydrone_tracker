@@ -18,6 +18,8 @@ const { beat } = require('./services/relayStatus');
 const saved = require('./services/relaySecret');
 
 const PAUSE_MS = 5000; // also keeps the sending rate low
+const RETRY_CONNECT_MS = 10_000;
+const FIRST_TRIES = 12;
 
 function ask(question, { hidden = false } = {}) {
   return new Promise((resolve) => {
@@ -58,21 +60,29 @@ async function askLogin() {
 async function signIn() {
   const remembered = saved.load();
   const login = remembered ?? (await askLogin());
-  for (;;) {
-    console.log('Connecting...');
+  console.log('Connecting...');
+  for (let attempt = 1; ; attempt += 1) {
     try {
       await connect(login);
       break;
     } catch (err) {
-      await disconnectDb();
-      if (remembered && wrongLogin(err)) {
-        saved.forget();
-        console.log('The saved login no longer works. Start again to enter it.');
+      await disconnectDb().catch(() => {});
+      if (wrongLogin(err)) {
+        if (remembered) {
+          saved.forget();
+          console.log('The saved login no longer works. Start again to enter it.');
+        }
+        throw err;
       }
-      if (!remembered || wrongLogin(err)) throw err;
-      // Usually no internet yet, for example just after starting the laptop.
-      console.log('Cannot reach the database. Trying again in 30 seconds.');
-      await wait(30_000);
+      // Dropped or missing internet. A saved login keeps trying for as long as
+      // it takes; a newly typed one stops, in case the address is wrong.
+      if (!remembered && attempt >= FIRST_TRIES) {
+        throw new Error(
+          `Still cannot reach the database (${err.message}). Try another network, such as a phone hotspot, and check that the cluster is not paused.`,
+        );
+      }
+      console.log(`Connection dropped (${err.message}). Trying again in 10 seconds...`);
+      await wait(RETRY_CONNECT_MS);
     }
   }
   if (!remembered && saved.save(login)) {
