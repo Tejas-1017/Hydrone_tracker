@@ -1,4 +1,3 @@
-const cron = require('node-cron');
 const lifecycle = require('../services/lifecycle');
 const meetings = require('../services/meetings');
 const reports = require('../services/reports');
@@ -26,6 +25,7 @@ async function runJobs() {
 }
 
 function startJobs() {
+  const cron = require('node-cron');
   return cron.schedule('*/5 * * * *', runJobs, { noOverlap: true });
 }
 

@@ -2,11 +2,13 @@
 
 import Link from '@/components/link';
 import { CircleCheck } from 'lucide-react';
+import { Loading } from '@/components/shared';
 import { Button } from '@/components/ui/button';
 import { useWorkspace } from '@/lib/workspace';
 
 export default function ProjectTodos() {
-  const { todos } = useWorkspace();
+  const { todos, extrasReady } = useWorkspace();
+  if (!extrasReady) return <Loading />;
   return (
     <>
       <div>

@@ -96,21 +96,23 @@ async function myTasksIn(project, user) {
     .map((t) => ({ ...t, project }));
 }
 
-/** Everything the sidebar, Home and My tasks need. */
-export async function loadWorkspace(user) {
-  const { projects } = await api('/projects');
-  const [{ assignments }, { meetings }] = await Promise.all([
+/** What the first screen needs: three requests, all at the same time. */
+export async function loadCore() {
+  const [{ projects }, { assignments }, { meetings }] = await Promise.all([
+    api('/projects'),
     api('/assignments'),
     api('/meetings'),
   ]);
+  return { projects, assignments, meetings };
+}
+
+/** Project to-dos and tasks. Many requests, so nothing waits for these. */
+export async function loadProjectExtras(projects, user) {
   const [todos, tasks] = await Promise.all([
     Promise.all(projects.map((p) => projectTodos(p, user))),
     Promise.all(projects.map((p) => myTasksIn(p, user))),
   ]);
   return {
-    assignments,
-    meetings,
-    projects,
     todos: todos.flat(),
     tasks: tasks.flat().sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
   };

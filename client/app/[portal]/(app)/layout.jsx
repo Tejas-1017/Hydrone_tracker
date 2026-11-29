@@ -1,7 +1,7 @@
 'use client';
 
 import { usePortalRouter } from '@/components/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Menu } from 'lucide-react';
 import { Loading } from '@/components/shared';
@@ -9,10 +9,14 @@ import { Sidebar } from '@/components/sidebar';
 import { Button } from '@/components/ui/button';
 import { api, setScreenUser } from '@/lib/api';
 import { AuthContext } from '@/lib/auth';
-import { loadWorkspace } from '@/lib/todos';
+import { loadCore, loadProjectExtras } from '@/lib/todos';
 import { portalOf, stripPortal } from '@/lib/portal';
 import { WorkspaceContext } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
+
+// Moving between pages reuses data this fresh instead of loading it again.
+const CORE_FRESH_MS = 20_000;
+const EXTRAS_FRESH_MS = 90_000;
 
 export default function AppLayout({ children }) {
   const router = usePortalRouter();
@@ -20,7 +24,9 @@ export default function AppLayout({ children }) {
   const pathname = stripPortal(fullPath);
   const portal = portalOf(fullPath);
   const [user, setUser] = useState(null);
-  const [workspace, setWorkspace] = useState(null);
+  const [core, setCore] = useState(null);
+  const [extras, setExtras] = useState(null);
+  const loadedAt = useRef({ core: 0, extras: 0 });
   const [error, setError] = useState('');
   // The path on which the phone menu was opened; navigating closes it.
   const [menuPath, setMenuPath] = useState(null);
@@ -61,30 +67,50 @@ export default function AppLayout({ children }) {
     };
   }, [user, router, portal]);
 
-  const refresh = useCallback(() => {
-    if (!user) return;
-    loadWorkspace(user)
-      .then((data) => {
-        setWorkspace(data);
+  /** `force` after a change; otherwise only what has gone stale is loaded. */
+  const refresh = useCallback(
+    async (force = true) => {
+      if (!user) return;
+      const now = Date.now();
+      const stale = (key, age) => force || now - loadedAt.current[key] > age;
+      if (!stale('core', CORE_FRESH_MS) && !stale('extras', EXTRAS_FRESH_MS)) return;
+      const needExtras = stale('extras', EXTRAS_FRESH_MS);
+      loadedAt.current.core = now;
+      if (needExtras) loadedAt.current.extras = now;
+      try {
+        const data = await loadCore();
+        setCore(data);
         setError('');
-      })
-      .catch((err) => setError(err.message));
-  }, [user]);
+        // The screen is already showing; fill in project details afterwards.
+        if (needExtras) setExtras(await loadProjectExtras(data.projects, user));
+      } catch (err) {
+        loadedAt.current = { core: 0, extras: 0 };
+        setError(err.message);
+      }
+    },
+    [user],
+  );
 
-  // Refresh counts on navigation, after any change and once a minute.
   useEffect(() => {
-    refresh();
+    refresh(false);
   }, [refresh, pathname]);
+  // After any change, and once a minute while the tab is visible.
   useEffect(() => {
-    window.addEventListener('data-changed', refresh);
-    const timer = setInterval(() => !document.hidden && refresh(), 60_000);
+    let timer;
+    const changed = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => refresh(true), 250);
+    };
+    window.addEventListener('data-changed', changed);
+    const every = setInterval(() => !document.hidden && refresh(false), 60_000);
     return () => {
-      window.removeEventListener('data-changed', refresh);
-      clearInterval(timer);
+      clearTimeout(timer);
+      window.removeEventListener('data-changed', changed);
+      clearInterval(every);
     };
   }, [refresh]);
 
-  if (!user || !workspace) {
+  if (!user || !core) {
     return (
       <main className="mx-auto max-w-3xl p-6">
         <Loading error={error} />
@@ -97,7 +123,16 @@ export default function AppLayout({ children }) {
 
   return (
     <AuthContext.Provider value={{ user }}>
-      <WorkspaceContext.Provider value={{ ...workspace, error, refresh }}>
+      <WorkspaceContext.Provider
+        value={{
+          ...core,
+          todos: extras?.todos ?? [],
+          tasks: extras?.tasks ?? [],
+          extrasReady: Boolean(extras),
+          error,
+          refresh,
+        }}
+      >
         <div className="flex h-dvh bg-white">
           <div
             className={cn(

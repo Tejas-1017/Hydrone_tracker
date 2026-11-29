@@ -1,10 +1,11 @@
 // Note: pdfkit's built-in Helvetica covers Latin text only. Register a Unicode
 // font here if names or content use other scripts.
-const PDFDocument = require('pdfkit');
 const { workDocument } = require('./workDocument');
 const clock = require('./clock');
 
 function render(res, filename, draw) {
+  // Loaded on first use so the server starts quickly.
+  const PDFDocument = require('pdfkit');
   const doc = new PDFDocument({ margin: 50 });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);

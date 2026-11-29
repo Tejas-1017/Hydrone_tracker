@@ -1,4 +1,3 @@
-const nodemailer = require('nodemailer');
 const config = require('../config');
 
 let transport;
@@ -10,6 +9,8 @@ async function send({ to, subject, text }) {
     console.log(`[email skipped: test address] subject="${subject}"`);
     return;
   }
+  // Loaded on first use so the server starts quickly.
+  const nodemailer = require('nodemailer');
   transport ??= config.SMTP_HOST
     ? nodemailer.createTransport({
         host: config.SMTP_HOST,

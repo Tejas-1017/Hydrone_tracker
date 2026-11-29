@@ -1,5 +1,4 @@
 // The only file that knows which LLM provider is used. Swap providers here.
-const Anthropic = require('@anthropic-ai/sdk');
 const config = require('../config');
 const offline = require('./offlineLlm');
 
@@ -12,6 +11,7 @@ async function complete({ system, prompt }) {
     return { text: offline.write(prompt), model: offline.MODEL };
   }
   if (!config.LLM_API_KEY) throw new Error('LLM_API_KEY is not set');
+  const Anthropic = require('@anthropic-ai/sdk');
   client ??= new Anthropic({ apiKey: config.LLM_API_KEY, timeout: 120_000 });
   const response = await client.messages.create({
     model: config.LLM_MODEL,

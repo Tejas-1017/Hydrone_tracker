@@ -3,6 +3,7 @@
 const config = require('./config');
 const { connectDb } = require('./db');
 const { createApp } = require('./app');
+const { withoutRouteParams } = require('./services/routeParams');
 
 let app;
 let connecting;
@@ -25,6 +26,10 @@ async function handler(req, res) {
     app = createApp();
     app.set('trust proxy', 1); // Vercel is the one proxy in front
   }
+  // Next.js also puts its own `query` on the request, which would hide the one
+  // Express reads from the address.
+  delete req.query;
+  req.url = withoutRouteParams(req.url);
   app(req, res);
 }
 

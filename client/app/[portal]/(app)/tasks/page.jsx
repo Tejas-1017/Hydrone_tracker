@@ -1,10 +1,12 @@
 'use client';
 
 import { TaskRow, isOverdue } from '@/components/task-row';
+import { Loading } from '@/components/shared';
 import { useWorkspace } from '@/lib/workspace';
 
 export default function MyTasks() {
-  const { tasks } = useWorkspace();
+  const { tasks, extrasReady } = useWorkspace();
+  if (!extrasReady) return <Loading />;
   // A finished project's tasks can no longer change.
   const live = tasks.filter((t) => t.project.status !== 'completed');
   const open = live.filter((t) => t.status !== 'done');
