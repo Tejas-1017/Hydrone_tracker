@@ -99,7 +99,7 @@ npm run demo:live    # uses your WhatsApp, email and Zoom settings
 
 In live mode: the sample accounts end in `.test` and are never emailed. To
 receive real messages, **create an account with your real email** on the sign-in
-page, add your number under **Email and WhatsApp**, then have the boss invite
+page, add your number under **My details and password**, then have the boss invite
 that person. Live mode still uses a temporary database, so accounts and meetings
 disappear on restart. **Zoom meetings created in live mode stay in your Zoom
 account** unless you cancel them in the app first.

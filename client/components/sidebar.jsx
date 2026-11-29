@@ -157,7 +157,7 @@ export function Sidebar() {
         <Item
           href="/profile"
           icon={Phone}
-          label="Email and WhatsApp"
+          label="My details and password"
           active={pathname === '/profile'}
         />
         <Item
@@ -177,7 +177,7 @@ export function Sidebar() {
         <div className="flex items-center justify-between gap-2 px-3 pt-2 text-sm text-white">
           <Link
             href="/profile"
-            title="My contact details"
+            title="My details and password"
             className="truncate underline-offset-2 hover:underline"
           >
             {user.name}

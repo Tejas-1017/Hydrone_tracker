@@ -14,7 +14,7 @@ export default function Profile() {
   return (
     <>
       <div>
-        <h1 className="text-2xl font-bold">My contact details</h1>
+        <h1 className="text-2xl font-bold">My details and password</h1>
         <p className="text-muted-foreground">
           Emails go to {user.email}. Add your number to also get WhatsApp messages about
           meetings and work.

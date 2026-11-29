@@ -16,7 +16,11 @@ const { connectDb, disconnectDb } = require('./db');
 /** Returns how many sample accounts were changed. */
 async function resetDemoPasswords(password) {
   const passwordHash = await bcrypt.hash(password, 12);
-  const result = await User.updateMany({ email: { $in: DEMO_EMAILS } }, { passwordHash });
+  const result = await User.updateMany(
+    { email: { $in: DEMO_EMAILS } },
+    // Also signs out anyone using the old password.
+    { passwordHash, mustChangePassword: false, $inc: { sessionVersion: 1 } },
+  );
   return result.modifiedCount;
 }
 

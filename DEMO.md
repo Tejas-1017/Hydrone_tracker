@@ -52,7 +52,7 @@ To have both signed in at once, use a normal window for one and a **private
   link. Reminders are due 24 hours and 1 hour before (checked every 5 minutes, so
   they only go while the server is running).
 - **WhatsApp and email:** each person adds their own number and consent under
-  _Email and WhatsApp_. The demo never sends real messages; its terminal shows
+  _My details and password_. The demo never sends real messages; its terminal shows
   what would be sent. For real use, set `SMTP_*`, `WHATSAPP_API_URL` and
   `WHATSAPP_API_TOKEN` in `server/.env`, and adjust
   `server/src/services/whatsapp.js` to your provider's request format.
