@@ -9,6 +9,7 @@
     "demo": "node src/demo.js",
     "send-test": "node src/sendTest.js",
     "seed:online": "node src/seedOnline.js",
+    "reset:demo-password": "node src/resetDemoPassword.js",
     "app": "node src/demo.js --keep",
     "test": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js --runInBand"
   },
