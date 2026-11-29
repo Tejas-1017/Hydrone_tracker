@@ -30,6 +30,7 @@ const schema = z.object({
     .transform((v) => v === 'true'),
   // Protects /api/cron, which runs the scheduled jobs when there is no server.
   CRON_SECRET: z.string().default(''),
+  WHATSAPP_MODE: z.enum(['direct', 'relay']).default('direct'),
   WHATSAPP_API_URL: z.string().default(''),
   WHATSAPP_API_TOKEN: z.string().default(''),
   WHATSAPP_SESSION_ID: z.string().default(''),

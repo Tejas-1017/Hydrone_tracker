@@ -114,3 +114,24 @@ sign-up is off on Vercel (`ALLOW_SIGNUP` is not set).
   `Authorization: Bearer <CRON_SECRET>`, from a scheduler you trust or a plan
   that allows frequent Vercel cron jobs. Check your plan's current limits.
 - An always-on server host may suit this app better than Vercel.
+
+## WhatsApp from the online app (relay)
+
+Vercel cannot reach OpenWA on your computer, so the online app **queues**
+messages in the database and a relay on your computer sends them. Your computer
+only makes outgoing connections; nothing on it is opened to the internet.
+
+1. In Vercel set `WHATSAPP_MODE` to `relay` and publish again. The OpenWA address,
+   key and session ID stay only in `server/.env` on your computer.
+2. Start Docker Desktop and OpenWA, check the session is `ready`.
+3. Run, and keep the window open:
+   ```powershell
+   $env:DB_HOST = "coursera.fvh9hov.mongodb.net"
+   npm run relay
+   ```
+   It asks for the database password and the **only numbers it may message**.
+
+Queued messages wait while the relay is off, and are dropped after 6 hours. The
+app's "accepted for sending" means **queued**; the relay window shows whether
+OpenWA accepted each one. That still does not prove it arrived. The Atlas access
+list must allow your computer too.

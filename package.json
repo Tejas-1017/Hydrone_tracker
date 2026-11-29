@@ -16,6 +16,7 @@
     "reset:demo-password": "npm run reset:demo-password -w server",
     "deploy:vercel": "node scripts/deploy-vercel.js",
     "connect:zoom": "node scripts/connect-zoom-vercel.js",
+    "relay": "npm run relay -w server",
     "app": "npm run app -w server",
     "lint": "eslint .",
     "format": "prettier --write .",

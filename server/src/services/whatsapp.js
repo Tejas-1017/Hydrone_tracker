@@ -2,8 +2,13 @@
 // (https://github.com/rmyndharis/OpenWA), a self-hosted, UNOFFICIAL gateway.
 // To use another provider, change `request`.
 const config = require('../config');
+const OutboxMessage = require('../models/OutboxMessage');
+
+// "relay" (online hosting): queue the message; a relay next to OpenWA sends it.
+const isRelay = () => config.WHATSAPP_MODE === 'relay';
 
 const isConfigured = () =>
+  isRelay() ||
   Boolean(
     config.WHATSAPP_API_URL && config.WHATSAPP_API_TOKEN && config.WHATSAPP_SESSION_ID,
   );
@@ -29,8 +34,18 @@ function request({ to, message }) {
   };
 }
 
-/** Throws if the gateway refuses, so reminders are retried. */
+/** In relay mode this queues; otherwise it sends through the gateway now. */
 async function send(message) {
+  if (isRelay()) {
+    const now = new Date();
+    await OutboxMessage.create({ ...message, createdAt: now, nextTryAt: now });
+    return;
+  }
+  await deliver(message);
+}
+
+/** Throws if the gateway refuses, so reminders are retried. */
+async function deliver(message) {
   if (!isConfigured()) {
     if (config.NODE_ENV !== 'test') {
       const subject = message.message.split('\n')[0];
@@ -43,4 +58,4 @@ async function send(message) {
   if (!response.ok) throw new Error(`WhatsApp gateway replied ${response.status}`);
 }
 
-module.exports = { send, isConfigured, request };
+module.exports = { send, deliver, isConfigured, request };
