@@ -8,3 +8,5 @@ next-env.d.ts
 coverage/
 server/local-data/
 *.log
+
+.vercel/
