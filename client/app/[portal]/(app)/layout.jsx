@@ -1,7 +1,8 @@
 'use client';
 
+import { usePortalRouter } from '@/components/link';
 import { useCallback, useEffect, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { Menu } from 'lucide-react';
 import { Loading } from '@/components/shared';
 import { Sidebar } from '@/components/sidebar';
@@ -9,12 +10,15 @@ import { Button } from '@/components/ui/button';
 import { api, setScreenUser } from '@/lib/api';
 import { AuthContext } from '@/lib/auth';
 import { loadWorkspace } from '@/lib/todos';
+import { portalOf, stripPortal } from '@/lib/portal';
 import { WorkspaceContext } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
 
 export default function AppLayout({ children }) {
-  const router = useRouter();
-  const pathname = usePathname();
+  const router = usePortalRouter();
+  const fullPath = usePathname();
+  const pathname = stripPortal(fullPath);
+  const portal = portalOf(fullPath);
   const [user, setUser] = useState(null);
   const [workspace, setWorkspace] = useState(null);
   const [error, setError] = useState('');
@@ -30,7 +34,8 @@ export default function AppLayout({ children }) {
         setUser(data.user);
       })
       .catch((err) => {
-        if (err.status === 401) router.replace('/login');
+        // 403 here means this account belongs in the other section.
+        if ([401, 403].includes(err.status)) router.replace('/login');
         else setError('Cannot reach the server. Is it running?');
       });
   }, [router]);
@@ -42,7 +47,7 @@ export default function AppLayout({ children }) {
       if (document.hidden) return;
       api('/auth/me')
         .then((data) => {
-          if (data.user.id !== user.id) window.location.assign('/');
+          if (data.user.id !== user.id) window.location.assign(`/${portal}`);
         })
         .catch((err) => {
           if (err.status === 401) router.replace('/login');
@@ -54,7 +59,7 @@ export default function AppLayout({ children }) {
       window.removeEventListener('focus', check);
       document.removeEventListener('visibilitychange', check);
     };
-  }, [user, router]);
+  }, [user, router, portal]);
 
   const refresh = useCallback(() => {
     if (!user) return;

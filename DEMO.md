@@ -17,6 +17,12 @@ MongoDB (several hundred MB). Ports 4000 and 5173 must be free.
 The sign-in page has one-click buttons for each demo person. To type it instead,
 all accounts use the password `demo-password`.
 
+## Two separate sections
+
+Open <http://localhost:5173> and choose **Boss section** or **Employee
+section** (`/boss` and `/employee`). Each has its own sign-in, so both can be
+open in two tabs of the same browser. A private window is no longer needed.
+
 ## Assigned work (start here)
 
 Sign in with the **Boss** and **Employee** buttons.

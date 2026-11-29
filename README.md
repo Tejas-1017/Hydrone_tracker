@@ -10,6 +10,9 @@ before real use.
 To connect WhatsApp (OpenWA), email and Zoom, see
 [SETUP-INTEGRATIONS.md](SETUP-INTEGRATIONS.md).
 
+To put a demo online, see [DEPLOY.md](DEPLOY.md). The app has two sections,
+`/boss` and `/employee`, each with its own sign-in.
+
 ## Requirements
 
 - Node.js 22+

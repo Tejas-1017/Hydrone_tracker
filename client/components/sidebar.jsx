@@ -1,7 +1,7 @@
 'use client';
 
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import Link, { usePortalRouter } from '@/components/link';
+import { usePathname } from 'next/navigation';
 import {
   Award,
   Bell,
@@ -22,6 +22,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useWorkspace } from '@/lib/workspace';
 import { cn } from '@/lib/utils';
+import { portalOf, stripPortal } from '@/lib/portal';
 import { myAction } from '@/lib/work';
 
 function Item({ href, icon: Icon, label, count, active, muted, hint }) {
@@ -51,8 +52,10 @@ function Item({ href, icon: Icon, label, count, active, muted, hint }) {
 }
 
 export function Sidebar() {
-  const pathname = usePathname();
-  const router = useRouter();
+  const fullPath = usePathname();
+  const pathname = stripPortal(fullPath);
+  const bossSection = portalOf(fullPath) === 'boss';
+  const router = usePortalRouter();
   const { user } = useAuth();
   const { projects, todos, tasks, assignments, meetings } = useWorkspace();
   const meetingsSoon = meetings.filter(isSoon).length;
@@ -65,7 +68,12 @@ export function Sidebar() {
   ).length;
 
   return (
-    <nav className="flex h-full flex-col gap-1 overflow-y-auto bg-indigo-950 p-3">
+    <nav
+      className={cn(
+        'flex h-full flex-col gap-1 overflow-y-auto p-3',
+        bossSection ? 'bg-indigo-950' : 'bg-emerald-950',
+      )}
+    >
       <p className="px-3 py-2 text-lg font-bold text-white">Project Tracker</p>
       <p
         className={cn(
@@ -75,9 +83,7 @@ export function Sidebar() {
             : 'bg-emerald-300 text-emerald-950',
         )}
       >
-        {user.globalRole === 'admin' || user.canAssignWork
-          ? 'BOSS ACCOUNT'
-          : 'EMPLOYEE ACCOUNT'}
+        {bossSection ? 'BOSS SECTION' : 'EMPLOYEE SECTION'}
       </p>
       <Item
         href="/"

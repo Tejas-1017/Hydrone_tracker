@@ -1,12 +1,12 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { usePortalRouter } from '@/components/link';
 import { Field, Form, Loading, useLoad } from '@/components/shared';
 import { TermsFields, readTerms } from '@/components/work-forms';
 import { api } from '@/lib/api';
 
 export default function AssignWork() {
-  const router = useRouter();
+  const router = usePortalRouter();
   const { data, error } = useLoad(() => api('/assignments/people'), []);
   if (!data) return <Loading error={error} />;
 

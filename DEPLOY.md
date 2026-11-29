@@ -1,0 +1,104 @@
+# Put the app online with Vercel (to show your boss)
+
+This publishes a **demo with sample data** on a public address. Do not enter real
+employee details until the "Before real use" list in `DEMO.md` is done.
+
+## What works online, and what does not
+
+| Works                                              | Does not work (or not yet)                                                                          |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Boss and employee sections, both signed in at once | **WhatsApp through OpenWA**: it runs on your computer, which Vercel cannot reach                    |
+| Assigning work, signing, approval, late notices    | **On-time meeting reminders**: Vercel runs scheduled jobs on a timer you configure, once a day here |
+| Signed PDF download, appraisal points              | AI report text (the demo uses a template)                                                           |
+| Meetings with a pasted link and Join button        | Real email and Zoom, until you add their settings in Vercel                                         |
+
+## 1. Create an online database (MongoDB Atlas)
+
+Vercel cannot use the database on your computer.
+
+1. Sign up at <https://www.mongodb.com/cloud/atlas> and create a **free** cluster.
+2. **Database Access:** add a database user with a long random password.
+3. **Network Access:** Vercel has no fixed address on the free plan, so allow
+   `0.0.0.0/0`. The database is then protected only by that user's password.
+4. **Connect → Drivers:** copy the connection string. Put the password in it and
+   add the database name before the `?`, for example
+   `mongodb+srv://USER:PASSWORD@cluster.example.mongodb.net/project-tracker?retryWrites=true&w=majority`
+
+This string is a secret. Do not paste it into chats or commit it.
+
+## 2. Add the sample data
+
+In PowerShell, in the project folder (the values stay in this window only):
+
+```powershell
+$env:MONGODB_URI = Read-Host "Paste the Atlas connection string"
+$env:DEMO_PASSWORD = Read-Host "Choose a demo password (12+ characters)"
+npm run seed:online
+Remove-Item Env:MONGODB_URI, Env:DEMO_PASSWORD
+```
+
+It refuses to run on a database that already has accounts, and it never sends
+messages. Sample accounts: `boss@demo.test` (Boss section) and
+`member@demo.test` (Employee section), both with your demo password.
+
+## 3. Deploy
+
+```powershell
+npx vercel login
+npx vercel link
+```
+
+In the Vercel dashboard open the new project, then **Settings**:
+
+- **General → Root Directory:** `client`, and keep **Include source files
+  outside of the Root Directory** turned on (the API is in `server/`).
+- **Framework Preset:** Next.js.
+- **Environment Variables** (Production):
+
+| Name            | Value                                                                              |
+| --------------- | ---------------------------------------------------------------------------------- |
+| `MONGODB_URI`   | the Atlas connection string                                                        |
+| `JWT_SECRET`    | a new random value, 32+ characters (see below)                                     |
+| `CRON_SECRET`   | another random value, 32+ characters                                               |
+| `CLIENT_ORIGIN` | your site address, for example `https://your-app.vercel.app` (no slash at the end) |
+| `LLM_OFFLINE`   | `1` (template report text, no AI account needed)                                   |
+
+To make a random value:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Then deploy:
+
+```powershell
+npx vercel --prod
+```
+
+`.vercelignore` keeps `server/.env` and your saved local data from being
+uploaded. Do not remove those lines.
+
+If sign-in says **Cross-origin request refused**, `CLIENT_ORIGIN` does not
+exactly match the address in the browser. Fix it and deploy again. Preview
+addresses differ from the production one, so use the production address.
+
+## 4. Show your boss
+
+- Home page: choose **Boss section** or **Employee section**.
+- `https://your-app.vercel.app/boss` and `/employee` can be open in two tabs of
+  the same browser. Each keeps its own sign-in.
+- Suggested order: boss assigns work → employee signs → boss approves → boss
+  downloads the PDF → employee submits → boss approves → open **Points**.
+
+Anyone who knows the demo password can sign in, so share it only with people who
+should see the demo, and delete the project or database afterwards. Public
+sign-up is off on Vercel (`ALLOW_SIGNUP` is not set).
+
+## Later, for real use
+
+- **WhatsApp:** host OpenWA on an always-on server with HTTPS, or use Meta's
+  official WhatsApp Cloud API.
+- **Reminders:** call `/api/cron` every 5 minutes with the header
+  `Authorization: Bearer <CRON_SECRET>`, from a scheduler you trust or a plan
+  that allows frequent Vercel cron jobs. Check your plan's current limits.
+- An always-on server host may suit this app better than Vercel.

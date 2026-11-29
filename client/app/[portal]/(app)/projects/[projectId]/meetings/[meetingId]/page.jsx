@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { Checkins } from '@/components/checkins';
 import { Minutes } from '@/components/minutes';

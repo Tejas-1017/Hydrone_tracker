@@ -1,12 +1,12 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { usePortalRouter } from '@/components/link';
 import { ErrorNote, Field, Form } from '@/components/shared';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
 export default function NewProject() {
-  const router = useRouter();
+  const router = usePortalRouter();
   const { user } = useAuth();
   if (user.globalRole !== 'admin' && !user.canCreateProjects && !user.canAssignWork) {
     return <ErrorNote error="You are not allowed to create projects. Ask an admin." />;

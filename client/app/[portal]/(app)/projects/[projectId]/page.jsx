@@ -1,8 +1,8 @@
 'use client';
 
 import { Suspense, useState } from 'react';
-import Link from 'next/link';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import Link, { usePortalRouter } from '@/components/link';
+import { useParams, useSearchParams } from 'next/navigation';
 import { ClipboardCheck, Download, Hash } from 'lucide-react';
 import { AssignTask } from '@/components/assign-task';
 import { Feed } from '@/components/feed';
@@ -30,7 +30,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { api } from '@/lib/api';
+import { api, fileUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
   PROJECT_STATUS,
@@ -115,7 +115,7 @@ function Agreement({ project, isLead, onChange }) {
         )}
         {project.signedVersions.length > 0 && (
           <Button asChild variant="outline" className="mt-4">
-            <a href={`/api${base}/pdf`}>
+            <a href={fileUrl(`${base}/pdf`)}>
               <Download /> Download signed copy (PDF)
             </a>
           </Button>
@@ -208,7 +208,7 @@ function TaskBoard({ projectId, tasks, myRole, done }) {
 function Channel() {
   const { projectId } = useParams();
   const requested = useSearchParams().get('tab');
-  const router = useRouter();
+  const router = usePortalRouter();
   const { user } = useAuth();
   const { tasks: myTasks } = useWorkspace();
   const base = `/projects/${projectId}`;

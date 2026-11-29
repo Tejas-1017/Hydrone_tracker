@@ -18,8 +18,12 @@ export default function Invite() {
     if (password !== again) throw new Error('The two passwords are different.');
     const token = window.location.hash.slice(1);
     if (!token) throw new Error('This link is incomplete. Open the full link.');
-    await api('/auth/accept-invite', { method: 'POST', body: { token, password } });
-    router.replace('/');
+    await api('/auth/accept-invite', {
+      method: 'POST',
+      body: { token, password },
+      portal: 'employee',
+    });
+    router.replace('/employee');
   }
 
   return (

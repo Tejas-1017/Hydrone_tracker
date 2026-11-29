@@ -1,14 +1,26 @@
+import { portalOf } from './portal';
+
+const currentPortal = () => portalOf(window.location.pathname);
+
+/** A download address that names this section. */
+export const fileUrl = (path) =>
+  typeof window === 'undefined' || !currentPortal()
+    ? `/api${path}`
+    : `/api${path}?portal=${currentPortal()}`;
+
 // The user this tab is showing.
 let screenUser = null;
 export const setScreenUser = (id) => {
   screenUser = id;
 };
 
-export async function api(path, { method = 'GET', body } = {}) {
+export async function api(path, { method = 'GET', body, portal } = {}) {
+  const section = portal ?? currentPortal();
   const res = await fetch(`/api${path}`, {
     method,
     headers: {
       ...(body && { 'Content-Type': 'application/json' }),
+      ...(section && { 'X-Portal': section }),
       // Not for /auth: that is how the tab finds out who is signed in.
       ...(screenUser && !path.startsWith('/auth') && { 'X-Screen-User': screenUser }),
     },
@@ -16,7 +28,8 @@ export async function api(path, { method = 'GET', body } = {}) {
   });
   const data = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
-    if (data?.details?.reason === 'user_changed') window.location.assign('/');
+    if (data?.details?.reason === 'user_changed')
+      window.location.assign(section ? `/${section}` : '/');
     const fields = Object.entries(data?.details?.fieldErrors ?? {})
       .map(([key, messages]) => `${key}: ${messages.join(', ')}`)
       .join('; ');

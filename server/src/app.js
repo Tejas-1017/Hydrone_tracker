@@ -13,6 +13,7 @@ const feedRouter = require('./routes/feed');
 const assignmentsRouter = require('./routes/assignments');
 const workMeetingsRouter = require('./routes/workMeetings');
 const employeesRouter = require('./routes/employees');
+const cronRouter = require('./routes/cron');
 const { requireAuth } = require('./middleware/auth');
 const { sanitizeInput, checkOrigin, limiter } = require('./middleware/security');
 const { errorHandler } = require('./services/http');
@@ -34,6 +35,7 @@ function createApp({ rateLimits = config.NODE_ENV !== 'test' } = {}) {
   app.use(cookieParser());
   app.use(sanitizeInput);
   app.use('/api/health', healthRouter);
+  app.use('/api/cron', cronRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/users', usersRouter);
   app.use('/api/projects', projectsRouter);

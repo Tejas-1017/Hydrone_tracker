@@ -6,8 +6,32 @@ const { HttpError, objectId } = require('../services/http');
 
 const COOKIE = 'token';
 
+// The web app has two separate sections. Each keeps its own sign-in cookie, so a
+// boss and an employee can both be signed in within one browser.
+const PORTALS = ['boss', 'employee'];
+const portalOf = (req) => {
+  // Download links cannot send headers, so GET requests may use ?portal=.
+  const value = req.get('x-portal') ?? (req.method === 'GET' && req.query?.portal);
+  return PORTALS.includes(value) ? value : null;
+};
+const cookieName = (portal) => (portal ? `${COOKIE}_${portal}` : COOKIE);
+const isBossAccount = (user) =>
+  user.globalRole === 'admin' || Boolean(user.canAssignWork);
+
+function assertFitsPortal(user, portal) {
+  if (!portal || (portal === 'boss') === isBossAccount(user)) return;
+  throw new HttpError(
+    403,
+    portal === 'boss'
+      ? 'This is not a boss account. Use the Employee sign-in.'
+      : 'This is a boss account. Use the Boss sign-in.',
+    { reason: 'wrong_portal' },
+  );
+}
+
 async function requireAuth(req, res, next) {
-  const token = req.cookies?.[COOKIE];
+  const portal = portalOf(req);
+  const token = req.cookies?.[cookieName(portal)];
   if (!token) throw new HttpError(401, 'Not signed in');
   let payload;
   try {
@@ -26,6 +50,7 @@ async function requireAuth(req, res, next) {
       reason: 'user_changed',
     });
   }
+  assertFitsPortal(user, portal);
   req.user = user;
   next();
 }
@@ -58,4 +83,12 @@ const requireProjectRole =
     next();
   };
 
-module.exports = { COOKIE, requireAuth, requireGlobalRole, requireProjectRole };
+module.exports = {
+  COOKIE,
+  portalOf,
+  cookieName,
+  assertFitsPortal,
+  requireAuth,
+  requireGlobalRole,
+  requireProjectRole,
+};

@@ -6,7 +6,12 @@ const config = require('../config');
 const User = require('../models/User');
 const ReminderLog = require('../models/ReminderLog');
 const employees = require('../services/employees');
-const { COOKIE, requireAuth } = require('../middleware/auth');
+const {
+  portalOf,
+  cookieName,
+  assertFitsPortal,
+  requireAuth,
+} = require('../middleware/auth');
 const { HttpError, parse } = require('../services/http');
 
 const router = Router();
@@ -28,12 +33,15 @@ const cookieOptions = () => ({
   path: '/',
 });
 
-function startSession(res, user) {
+function startSession(res, user, portal) {
   const token = jwt.sign({ sub: String(user._id) }, config.JWT_SECRET, {
     algorithm: 'HS256',
     expiresIn: config.JWT_EXPIRES_IN,
   });
-  res.cookie(COOKIE, token, { ...cookieOptions(), maxAge: 7 * 24 * 3600 * 1000 });
+  res.cookie(cookieName(portal), token, {
+    ...cookieOptions(),
+    maxAge: 7 * 24 * 3600 * 1000,
+  });
 }
 
 /** One atomic claim, so two sign-ups at once cannot both become the boss. */
@@ -49,7 +57,29 @@ async function claimFirstBoss(user) {
   }
 }
 
+/** What the sign-in pages may offer. */
+async function signupOptions() {
+  const needsBoss = process.env.FIRST_USER_IS_BOSS === '1' && !(await User.exists({}));
+  return { signup: config.ALLOW_SIGNUP, needsBoss };
+}
+
+router.get('/options', async (req, res) => res.json(await signupOptions()));
+
 router.post('/register', async (req, res) => {
+  if (!config.ALLOW_SIGNUP) {
+    throw new HttpError(403, 'Sign-up is closed. Ask your boss to add you.');
+  }
+  // Checked before creating anything, so a refused sign-up leaves no account.
+  const portal = portalOf(req);
+  if (portal) {
+    const { needsBoss } = await signupOptions();
+    if (portal === 'boss' && !needsBoss) {
+      throw new HttpError(403, 'Boss access is given by an admin, not by signing up.');
+    }
+    if (portal === 'employee' && needsBoss) {
+      throw new HttpError(403, 'Create the boss account first, in the Boss section.');
+    }
+  }
   const { name, email: address, password: plain } = parse(registerSchema, req.body);
   const passwordHash = await bcrypt.hash(plain, 12);
   let user;
@@ -67,7 +97,7 @@ router.post('/register', async (req, res) => {
       { returnDocument: 'after' },
     );
   }
-  startSession(res, user);
+  startSession(res, user, portalOf(req));
   res.status(201).json({ user: user.toPublic() });
 });
 
@@ -77,12 +107,13 @@ router.post('/login', async (req, res) => {
   if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
     throw new HttpError(401, 'Wrong email or password');
   }
-  startSession(res, user);
+  assertFitsPortal(user, portalOf(req));
+  startSession(res, user, portalOf(req));
   res.json({ user: user.toPublic() });
 });
 
 router.post('/logout', (req, res) => {
-  res.clearCookie(COOKIE, cookieOptions());
+  res.clearCookie(cookieName(portalOf(req)), cookieOptions());
   res.status(204).end();
 });
 
@@ -121,7 +152,7 @@ const inviteSchema = z.strictObject({ token: z.string().min(20).max(100), passwo
 router.post('/accept-invite', async (req, res) => {
   const input = parse(inviteSchema, req.body);
   const user = await employees.acceptInvite(input.token, input.password);
-  startSession(res, user);
+  startSession(res, user, portalOf(req));
   res.json({ user: user.toPublic() });
 });
 

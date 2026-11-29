@@ -20,7 +20,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { api } from '@/lib/api';
+import { api, fileUrl } from '@/lib/api';
 import { HEALTH } from '@/lib/labels';
 
 const LISTS = [
@@ -225,7 +225,7 @@ export function ReportPanel({ base, report, isLead, canGenerate, onChange }) {
           )}
           {!isDraft && (
             <Button asChild variant="outline">
-              <a href={`/api${base}/pdf`}>
+              <a href={fileUrl(`${base}/pdf`)}>
                 <Download /> Download PDF
               </a>
             </Button>

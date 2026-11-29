@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useParams } from 'next/navigation';
 import { Download } from 'lucide-react';
 import {
@@ -23,7 +23,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { api } from '@/lib/api';
+import { api, fileUrl } from '@/lib/api';
 import { formatDateTime, formatDay } from '@/lib/labels';
 import {
   DIFFICULTY,
@@ -124,7 +124,7 @@ function SignedDocument({ work, url }) {
         )}
         {signed && (
           <Button asChild>
-            <a href={`/api${url}/pdf`}>
+            <a href={fileUrl(`${url}/pdf`)}>
               <Download /> Download signed document (PDF)
             </a>
           </Button>

@@ -23,6 +23,13 @@ const schema = z.object({
   SMTP_USER: z.string().default(''),
   SMTP_PASS: z.string().default(''),
   MAIL_FROM: z.string().default(''),
+  // Open sign-up. Closed on Vercel unless set to "true".
+  ALLOW_SIGNUP: z
+    .enum(['true', 'false'])
+    .default(process.env.VERCEL ? 'false' : 'true')
+    .transform((v) => v === 'true'),
+  // Protects /api/cron, which runs the scheduled jobs when there is no server.
+  CRON_SECRET: z.string().default(''),
   WHATSAPP_API_URL: z.string().default(''),
   WHATSAPP_API_TOKEN: z.string().default(''),
   WHATSAPP_SESSION_ID: z.string().default(''),
@@ -36,5 +43,10 @@ const schema = z.object({
 const env = { ...process.env };
 // Tests need no .env file.
 if (env.NODE_ENV === 'test') env.JWT_SECRET ||= 'test-only-secret-'.repeat(3);
+
+// On Vercel the site's own address is known without setting it by hand.
+if (!env.CLIENT_ORIGIN && env.VERCEL_PROJECT_PRODUCTION_URL) {
+  env.CLIENT_ORIGIN = `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`;
+}
 
 module.exports = schema.parse(env);
