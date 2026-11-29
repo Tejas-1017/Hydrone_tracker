@@ -19,6 +19,10 @@ const schema = new Schema(
       type: new Schema({ tokenHash: String, expiresAt: Date }, { _id: false }),
       default: null,
     },
+    // Set by a boss's temporary password: nothing works until it is replaced.
+    mustChangePassword: { type: Boolean, default: false },
+    // Raised on every password change, which signs out older sessions.
+    sessionVersion: { type: Number, default: 0 },
     // A "boss": may assign work and review it. Granted by an admin.
     canAssignWork: { type: Boolean, default: false },
   },
@@ -28,6 +32,7 @@ const schema = new Schema(
 schema.methods.toPublic = function toPublic() {
   const { _id, name, email, globalRole, canCreateProjects, canAssignWork } = this;
   return {
+    mustChangePassword: Boolean(this.mustChangePassword),
     id: String(_id),
     name,
     email,

@@ -34,10 +34,14 @@ const cookieOptions = () => ({
 });
 
 function startSession(res, user, portal) {
-  const token = jwt.sign({ sub: String(user._id) }, config.JWT_SECRET, {
-    algorithm: 'HS256',
-    expiresIn: config.JWT_EXPIRES_IN,
-  });
+  const token = jwt.sign(
+    { sub: String(user._id), v: user.sessionVersion },
+    config.JWT_SECRET,
+    {
+      algorithm: 'HS256',
+      expiresIn: config.JWT_EXPIRES_IN,
+    },
+  );
   res.cookie(cookieName(portal), token, {
     ...cookieOptions(),
     maxAge: 7 * 24 * 3600 * 1000,
@@ -115,6 +119,33 @@ router.post('/login', async (req, res) => {
 router.post('/logout', (req, res) => {
   res.clearCookie(cookieName(portalOf(req)), cookieOptions());
   res.status(204).end();
+});
+
+const changeSchema = z.strictObject({ current: z.string().min(1).max(72), password });
+
+// Anyone may change their own password. The current one is always required.
+router.post('/password', requireAuth, async (req, res) => {
+  const input = parse(changeSchema, req.body);
+  const { passwordHash } = await User.findById(req.user._id).select('+passwordHash');
+  if (!(await bcrypt.compare(input.current, passwordHash))) {
+    throw new HttpError(400, 'The current password is wrong');
+  }
+  if (input.password === input.current) {
+    throw new HttpError(400, 'Choose a different password');
+  }
+  // Only if nobody changed it in between.
+  const user = await User.findOneAndUpdate(
+    { _id: req.user._id, passwordHash },
+    {
+      passwordHash: await bcrypt.hash(input.password, 12),
+      mustChangePassword: false,
+      $inc: { sessionVersion: 1 },
+    },
+    { returnDocument: 'after' },
+  );
+  if (!user) throw new HttpError(409, 'The password just changed. Sign in again.');
+  startSession(res, user, portalOf(req));
+  res.json({ user: user.toPublic() });
 });
 
 router.get('/me', requireAuth, (req, res) => res.json({ user: req.user.toPublic() }));

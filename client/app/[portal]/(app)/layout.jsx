@@ -4,6 +4,7 @@ import { usePortalRouter } from '@/components/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Menu } from 'lucide-react';
+import { ChangePassword } from '@/components/change-password';
 import { Loading } from '@/components/shared';
 import { Sidebar } from '@/components/sidebar';
 import { Button } from '@/components/ui/button';
@@ -70,7 +71,7 @@ export default function AppLayout({ children }) {
   /** `force` after a change; otherwise only what has gone stale is loaded. */
   const refresh = useCallback(
     async (force = true) => {
-      if (!user) return;
+      if (!user || user.mustChangePassword) return;
       const now = Date.now();
       const stale = (key, age) => force || now - loadedAt.current[key] > age;
       if (!stale('core', CORE_FRESH_MS) && !stale('extras', EXTRAS_FRESH_MS)) return;
@@ -109,6 +110,31 @@ export default function AppLayout({ children }) {
       clearInterval(every);
     };
   }, [refresh]);
+
+  if (user?.mustChangePassword) {
+    return (
+      <main className="mx-auto max-w-md space-y-4 p-6">
+        <h1 className="text-2xl font-bold">Choose your own password</h1>
+        <p className="text-muted-foreground">
+          You signed in with a temporary password. Choose one that only you know. Until
+          then nothing else opens.
+        </p>
+        <ChangePassword
+          currentLabel="Temporary password"
+          onDone={() => window.location.assign(`/${portal}`)}
+        />
+        <Button
+          variant="link"
+          className="px-0"
+          onClick={() =>
+            api('/auth/logout', { method: 'POST' }).then(() => router.replace('/login'))
+          }
+        >
+          Sign out
+        </Button>
+      </main>
+    );
+  }
 
   if (!user || !core) {
     return (

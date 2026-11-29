@@ -1,5 +1,7 @@
-// The boss's employee directory. The boss enters contact details; only the
-// employee ever chooses a password, so the boss cannot sign in as them.
+// The boss's employee directory. A new employee gets a set-password link, or a
+// temporary password from the boss that they must replace at first sign-in. Once
+// they have their own password, the boss can never change it, so the boss cannot
+// sign work as them.
 const { createHash, randomBytes } = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const { z } = require('zod');
@@ -29,9 +31,16 @@ const consentRule = [
   (c) => !c.whatsappOptIn || c.phone,
   'Add a phone number to use WhatsApp',
 ];
+// bcrypt only reads the first 72 bytes of a password.
+const temporary = z.string().min(8, 'Use at least 8 characters').max(72);
 const addSchema = z
-  .strictObject({ ...details, email: z.email().transform((v) => v.toLowerCase()) })
+  .strictObject({
+    ...details,
+    email: z.email().transform((v) => v.toLowerCase()),
+    password: temporary.optional(),
+  })
   .refine(...consentRule);
+const passwordSchema = z.strictObject({ password: temporary });
 const editSchema = z.strictObject(details).refine(...consentRule);
 
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
@@ -93,6 +102,14 @@ async function sendInvite(user, token) {
   return { ...result, link: result.sent.length ? null : link };
 }
 
+/** True until the person has a password only they know. */
+const isWaiting = (u) => Boolean(u.invite?.tokenHash || u.mustChangePassword);
+const STILL_WAITING = {
+  $or: [{ 'invite.tokenHash': { $ne: null } }, { mustChangePassword: true }],
+};
+// Nobody knows this value: signing in with it is impossible.
+const unusableHash = () => bcrypt.hash(randomBytes(32).toString('base64'), 12);
+
 const present = (u) => ({
   id: String(u._id),
   name: u.name,
@@ -100,7 +117,8 @@ const present = (u) => ({
   phone: u.phone,
   whatsappOptIn: u.whatsappOptIn,
   whatsappOptedOut: u.whatsappOptedOut,
-  waiting: Boolean(u.invite?.tokenHash),
+  waiting: isWaiting(u),
+  temporary: Boolean(u.mustChangePassword),
 });
 
 /** A boss manages the people they added; an admin manages everyone else. */
@@ -121,14 +139,15 @@ async function find(boss, id) {
 }
 
 async function add(boss, input) {
+  const { password, ...person } = input;
   const { token, invite } = newInvite();
   let user;
   try {
     user = await User.create({
-      ...input,
-      // Nobody knows this value: signing in is impossible until the invite is used.
-      passwordHash: await bcrypt.hash(randomBytes(32).toString('base64'), 12),
-      invite,
+      ...person,
+      passwordHash: password ? await bcrypt.hash(password, 12) : await unusableHash(),
+      mustChangePassword: Boolean(password),
+      invite: password ? null : invite,
       addedBy: boss._id,
     });
   } catch (err) {
@@ -137,7 +156,38 @@ async function add(boss, input) {
     }
     throw err;
   }
-  return { employee: present(user), invitation: await sendInvite(user, token) };
+  return {
+    employee: present(user),
+    invitation: password ? await sendWelcome(user) : await sendInvite(user, token),
+  };
+}
+
+/** Says where to sign in. The temporary password is never put in a message. */
+async function sendWelcome(user) {
+  const address = `${config.CLIENT_ORIGIN}/employee/login`;
+  const result = await deliver(
+    user,
+    'Your Project Tracker account',
+    `Hello ${user.name}, sign in at ${address} with your email ${user.email}. Your boss will give you a temporary password, and you will then choose your own.`,
+  );
+  return { ...result, temporary: true, email: user.email, address };
+}
+
+/** Only until they have their own password: never a reset of that one. */
+async function setTemporaryPassword(boss, id, password) {
+  await find(boss, id);
+  const user = await User.findOneAndUpdate(
+    { _id: id, ...STILL_WAITING },
+    {
+      passwordHash: await bcrypt.hash(password, 12),
+      mustChangePassword: true,
+      invite: null,
+      $inc: { sessionVersion: 1 },
+    },
+    { returnDocument: 'after' },
+  );
+  if (!user) throw new HttpError(409, 'This person already set their own password');
+  return present(user);
 }
 
 async function edit(boss, id, input) {
@@ -158,9 +208,15 @@ async function edit(boss, id, input) {
 async function reinvite(boss, id) {
   await find(boss, id);
   const { token, invite } = newInvite();
+  // A new link also cancels any temporary password.
   const user = await User.findOneAndUpdate(
-    { _id: id, 'invite.tokenHash': { $ne: null } },
-    { invite },
+    { _id: id, ...STILL_WAITING },
+    {
+      invite,
+      passwordHash: await unusableHash(),
+      mustChangePassword: false,
+      $inc: { sessionVersion: 1 },
+    },
     { returnDocument: 'after' },
   );
   if (!user) throw new HttpError(409, 'This person already set their password');
@@ -180,7 +236,7 @@ async function remove(boss, id) {
       $or: [{ attendeeIds: id }, { organiserId: id }],
     })) ||
     (await ProjectMember.exists({ userId: id }));
-  if (!user.invite?.tokenHash || used) {
+  if (!isWaiting(user) || used) {
     throw new HttpError(
       409,
       'Only someone who never signed in and has no work can be removed',
@@ -196,7 +252,12 @@ async function acceptInvite(token, password) {
       'invite.tokenHash': hashToken(token),
       'invite.expiresAt': { $gt: clock.now() },
     },
-    { passwordHash: await bcrypt.hash(password, 12), invite: null },
+    {
+      passwordHash: await bcrypt.hash(password, 12),
+      invite: null,
+      mustChangePassword: false,
+      $inc: { sessionVersion: 1 },
+    },
     { returnDocument: 'after' },
   );
   if (!user) {
@@ -211,6 +272,8 @@ async function acceptInvite(token, password) {
 module.exports = {
   addSchema,
   editSchema,
+  passwordSchema,
+  setTemporaryPassword,
   list,
   add,
   edit,

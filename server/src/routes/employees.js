@@ -40,6 +40,13 @@ router.post('/:id/invite', async (req, res) => {
   res.json({ invitation: await employees.reinvite(req.user, idOf(req)) });
 });
 
+router.post('/:id/temporary-password', async (req, res) => {
+  const { password } = parse(employees.passwordSchema, req.body);
+  res.json({
+    employee: await employees.setTemporaryPassword(req.user, idOf(req), password),
+  });
+});
+
 router.post('/:id/test-message', async (req, res) => {
   res.json(await employees.testMessage(req.user, idOf(req)));
 });

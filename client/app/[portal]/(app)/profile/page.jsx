@@ -1,5 +1,6 @@
 'use client';
 
+import { ChangePassword } from '@/components/change-password';
 import { Field, Form, Loading, useLoad } from '@/components/shared';
 import { Checkbox } from '@/components/ui/checkbox';
 import { api } from '@/lib/api';
@@ -47,6 +48,8 @@ export default function Profile() {
           agree to receive WhatsApp messages from this app
         </label>
       </Form>
+      <h2 className="pt-4 text-lg font-bold">Change my password</h2>
+      <ChangePassword />
     </>
   );
 }

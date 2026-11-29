@@ -26,7 +26,12 @@ function createApp({ rateLimits = config.NODE_ENV !== 'test' } = {}) {
     // Generous: behind the web app's proxy, all users share one address.
     app.use('/api', limiter(5000));
     app.use(
-      ['/api/auth/login', '/api/auth/register', '/api/auth/accept-invite'],
+      [
+        '/api/auth/login',
+        '/api/auth/register',
+        '/api/auth/accept-invite',
+        '/api/auth/password',
+      ],
       limiter(20),
     );
   }

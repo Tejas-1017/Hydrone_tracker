@@ -52,9 +52,43 @@ function DetailFields({ values = {} }) {
   );
 }
 
+const TemporaryPasswordField = ({ required }) => (
+  <Field
+    label={required ? 'New temporary password' : 'Temporary password (optional)'}
+    name="password"
+    type="text"
+    autoComplete="off"
+    minLength={8}
+    required={required}
+    hint={
+      required
+        ? 'At least 8 characters. Use a different one for each person.'
+        : 'At least 8 characters, different for each person. Give it to them yourself; they must change it at first sign-in. Leave empty to send a set-password link instead.'
+    }
+  />
+);
+
 /** What happened to the invitation, and the link only if nothing delivered it. */
 function Invitation({ invitation }) {
   if (!invitation) return null;
+  if (invitation.temporary) {
+    return (
+      <div className="space-y-1 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
+        <p>
+          <strong>Now give the employee these three things:</strong> the sign-in address,
+          their email and the temporary password you typed. They will then choose their
+          own password.
+        </p>
+        <p className="break-all">Address: {invitation.address}</p>
+        <p className="break-all">Email: {invitation.email}</p>
+        <p>
+          {invitation.sent.length
+            ? `The address and email were also accepted for sending by ${invitation.sent.join(' and ')}. The password was not sent.`
+            : 'No message was sent.'}
+        </p>
+      </div>
+    );
+  }
   if (!invitation.link) {
     return (
       <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
@@ -91,6 +125,7 @@ function Invitation({ invitation }) {
 
 function EmployeeRow({ employee, onChange, onInvitation }) {
   const [editing, setEditing] = useState(false);
+  const [setting, setSetting] = useState(false);
   const action = useAction();
   const base = `/employees/${employee.id}`;
 
@@ -111,7 +146,13 @@ function EmployeeRow({ employee, onChange, onInvitation }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-semibold">{employee.name}</p>
         <Status
-          label={employee.waiting ? 'Has not set a password yet' : 'Active'}
+          label={
+            employee.temporary
+              ? 'Temporary password, not changed yet'
+              : employee.waiting
+                ? 'Has not set a password yet'
+                : 'Active'
+          }
           tone={employee.waiting ? 'warn' : 'good'}
         />
       </div>
@@ -136,6 +177,9 @@ function EmployeeRow({ employee, onChange, onInvitation }) {
         />
         {employee.waiting && (
           <>
+            <Button size="sm" variant="outline" onClick={() => setSetting(!setting)}>
+              {setting ? 'Close password' : 'Set temporary password'}
+            </Button>
             <Button
               size="sm"
               variant="outline"
@@ -168,6 +212,24 @@ function EmployeeRow({ employee, onChange, onInvitation }) {
           </>
         )}
       </div>
+      {setting && employee.waiting && (
+        <div className="rounded-lg bg-slate-50 p-3">
+          <Form
+            onSubmit={async (form) => {
+              await api(`${base}/temporary-password`, {
+                method: 'POST',
+                body: { password: form.password },
+              });
+              setSetting(false);
+              await onChange();
+            }}
+            submitLabel="Set password"
+            success="Temporary password set. Give it to the employee."
+          >
+            <TemporaryPasswordField required />
+          </Form>
+        </div>
+      )}
       {editing && (
         <div className="rounded-lg bg-slate-50 p-3">
           <Form
@@ -276,17 +338,22 @@ function Directory() {
             onSubmit={async (form) => {
               const result = await api('/employees', {
                 method: 'POST',
-                body: { ...readDetails(form), email: form.email.trim() },
+                body: {
+                  ...readDetails(form),
+                  email: form.email.trim(),
+                  ...(form.password && { password: form.password }),
+                },
               });
               setInvitation(result.invitation);
               setAdding(false);
               await reload();
             }}
-            submitLabel="Add and invite"
+            submitLabel="Add employee"
             success="Employee added"
           >
             <Field label="Email" name="email" type="email" required />
             <DetailFields />
+            <TemporaryPasswordField />
           </Form>
         </div>
       )}

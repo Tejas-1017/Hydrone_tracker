@@ -9,6 +9,7 @@ const COOKIE = 'token';
 // The web app has two separate sections. Each keeps its own sign-in cookie, so a
 // boss and an employee can both be signed in within one browser.
 const PORTALS = ['boss', 'employee'];
+const BEFORE_NEW_PASSWORD = ['/api/auth/me', '/api/auth/password'];
 const portalOf = (req) => {
   // Download links cannot send headers, so GET requests may use ?portal=.
   const value = req.get('x-portal') ?? (req.method === 'GET' && req.query?.portal);
@@ -42,6 +43,9 @@ async function requireAuth(req, res, next) {
   // Load fresh so role changes and deletions apply immediately.
   const user = await User.findById(payload.sub);
   if (!user) throw new HttpError(401, 'Not signed in');
+  if ((payload.v ?? 0) !== (user.sessionVersion ?? 0)) {
+    throw new HttpError(401, 'The password changed. Please sign in again.');
+  }
   // The web app says which user its screen shows. Tabs share one cookie, so
   // after another sign-in an old tab must not read or act as the new user.
   const shown = req.get('x-screen-user');
@@ -51,6 +55,13 @@ async function requireAuth(req, res, next) {
     });
   }
   assertFitsPortal(user, portal);
+  // With a temporary password someone else also knows it, so only these work.
+  const address = req.originalUrl.split('?')[0];
+  if (user.mustChangePassword && !BEFORE_NEW_PASSWORD.includes(address)) {
+    throw new HttpError(403, 'Choose your own password first.', {
+      reason: 'change_password',
+    });
+  }
   req.user = user;
   next();
 }
