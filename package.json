@@ -15,6 +15,7 @@
     "seed:online": "npm run seed:online -w server",
     "reset:demo-password": "npm run reset:demo-password -w server",
     "deploy:vercel": "node scripts/deploy-vercel.js",
+    "connect:zoom": "node scripts/connect-zoom-vercel.js",
     "app": "npm run app -w server",
     "lint": "eslint .",
     "format": "prettier --write .",
