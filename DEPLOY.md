@@ -137,3 +137,8 @@ The Boss section's Employees page shows whether the laptop is connected and what
 happened to recent messages. Messages wait while the laptop or WhatsApp is off,
 and are dropped after 6 hours. "Sent" means OpenWA accepted the message; it does
 not prove it arrived. The Atlas access list must allow your computer too.
+
+While it runs, the same window also keeps PDF copies in `DesktopHydrone_records`
+(one folder per employee: signed documents and a dated task sheet) and writes the
+online database size to `database-size.txt` there. These files contain names and
+signatures, so keep the folder private.

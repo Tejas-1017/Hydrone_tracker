@@ -17,19 +17,22 @@ export const isLate = (a) => a.overdue || a.submittedLate;
 
 const unanswered = (a) => a.notices.some((n) => !n.repliedAt);
 
+// "declined" and "awaiting_approval" exist only on older records.
+const UNSIGNED = ['awaiting_estimate', 'declined', 'awaiting_approval'];
+export const needsSignature = (a) => UNSIGNED.includes(a.status);
+/** Signing is possible only while the finish date has not passed. */
+export const canSign = (a) => Boolean(a.neededBy) && a.neededBy >= today();
+
 /** What this person has to do now, or null if they are not the one to act. */
 export function myAction(a) {
   if (a.myRole === 'employee') {
     if (unanswered(a)) return 'Reply to the late notice';
-    if (a.status === 'awaiting_estimate') return 'Give your finish date and sign';
+    if (needsSignature(a) && canSign(a)) return 'Read and sign the task';
     if (a.overdue) return 'Finish and submit the work, which is late';
   }
   if (a.myRole === 'boss') {
-    if (a.status === 'awaiting_approval') return 'Approve the estimate';
-    if (a.status === 'in_progress' && a.proposal) return 'Answer the date change';
+    if (needsSignature(a) && !canSign(a)) return 'Set a new finish date';
     if (a.status === 'submitted') return 'Review the finished work';
-    if (a.status === 'declined')
-      return 'Change or cancel the work the employee did not accept';
     const agreed = agreementOf(a)?.dueDate;
     if (a.overdue && !a.notices.some((n) => n.dueDate === agreed)) {
       return 'Send a late notice';
@@ -48,10 +51,8 @@ export function workStatus(a) {
       ? { label: 'Completed late', tone: 'warn' }
       : { label: 'Completed on time', tone: 'good' };
   }
+  if (needsSignature(a)) return { label: 'Waiting for signature', tone: 'warn' };
   return {
-    awaiting_estimate: { label: 'Not accepted yet', tone: 'warn' },
-    declined: { label: 'Employee did not accept', tone: 'bad' },
-    awaiting_approval: { label: 'Waiting for boss approval', tone: 'info' },
     in_progress: { label: 'In progress', tone: 'info' },
     submitted: { label: 'Waiting for review', tone: 'info' },
     cancelled: { label: 'Cancelled', tone: 'neutral' },
@@ -60,44 +61,34 @@ export function workStatus(a) {
 
 export function dateLine(a) {
   const agreed = agreementOf(a);
-  const signed = a.proposal ?? agreed;
-  const signedOn = signed
-    ? ` · signed ${new Date(signed.signedAt).toLocaleDateString(undefined, {
-        dateStyle: 'medium',
-      })}`
-    : '';
-  if (agreed) return `Finish by ${formatDay(agreed.dueDate)}${signedOn}`;
-  if (a.proposal) {
-    return `Proposed finish ${formatDay(a.proposal.dueDate)}${signedOn} (not approved)`;
+  if (agreed) {
+    const signedOn = new Date(agreed.signedAt).toLocaleDateString(undefined, {
+      dateStyle: 'medium',
+    });
+    return `Finish by ${formatDay(agreed.dueDate)} · signed ${signedOn}`;
   }
   return a.neededBy
-    ? `Not signed yet. Boss needs it by ${formatDay(a.neededBy)}`
-    : 'Not signed yet';
+    ? `Finish by ${formatDay(a.neededBy)} · not signed yet`
+    : 'No finish date yet';
 }
 
 /** Who the work is waiting on, for someone with nothing to do. */
 export function waitingText(a) {
-  if (['awaiting_approval', 'submitted'].includes(a.status)) {
-    return `Waiting for ${a.bossName}.`;
+  if (a.status === 'submitted') return `Waiting for ${a.bossName}.`;
+  if (needsSignature(a) && !canSign(a)) {
+    return `Waiting for ${a.bossName} to set a new finish date.`;
   }
-  if (a.status === 'declined') return `Waiting for ${a.bossName} to change the task.`;
   return `Waiting for ${a.employeeName}.`;
 }
 
-export const STEPS = [
-  'Assigned',
-  'Estimate signed',
-  'Approved',
-  'Submitted',
-  'Completed',
-];
+export const STEPS = ['Assigned', 'Signed', 'Submitted', 'Completed'];
 
 export const stepOf = (status) =>
   ({
     awaiting_estimate: 1,
     declined: 1,
-    awaiting_approval: 2,
-    in_progress: 3,
-    submitted: 4,
-    completed: 5,
+    awaiting_approval: 1,
+    in_progress: 2,
+    submitted: 3,
+    completed: 4,
   })[status];

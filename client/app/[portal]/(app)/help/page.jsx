@@ -25,9 +25,9 @@ const STAGES = [
 ];
 
 const WORK_STEPS = [
-  'The boss assigns a task and says what counts as done.',
-  'The employee gives their own finish date and signs it, or says why they cannot.',
-  'The boss approves. The promise is now locked and saved.',
+  'The boss assigns a task, says what counts as done and sets the finish date.',
+  'The employee signs. The signature is saved and work starts.',
+  'The employee adds updates. The task sheet PDF shows them for the next meeting.',
   'The employee submits the work. The boss approves it or sends it back.',
   'If it is late, the boss sends a notice and the employee replies. All of it is saved.',
 ];

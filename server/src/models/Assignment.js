@@ -62,6 +62,8 @@ const schema = new Schema(
         { _id: false },
       ),
     ],
+    // The employee's progress notes. Only ever appended to.
+    updates: [new Schema({ at: Date, text: String }, { _id: false })],
     // The agreement in force; null before approval or after the task is changed.
     activeVersion: { type: Number, default: null },
     submittedAt: { type: Date, default: null },

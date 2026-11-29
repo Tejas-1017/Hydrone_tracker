@@ -20,7 +20,7 @@ const clock = require('./services/clock');
 const PASSWORD = 'demo-password';
 const ACCOUNTS = [
   { key: 'admin', name: 'Asha (admin)', about: 'grants project-creation rights' },
-  { key: 'member', name: 'Mia (employee)', about: 'estimates, signs and does the work' },
+  { key: 'member', name: 'Mia (employee)', about: 'signs and does the work' },
   { key: 'boss', name: 'Ben (boss)', about: 'assigns work and manages everything' },
 ].map((a) => ({ ...a, email: `${a.key}@demo.test` }));
 
@@ -28,65 +28,62 @@ const ACCOUNTS = [
 async function seedWork(boss, employee) {
   const day = (offset) =>
     localDate(new Date(clock.now().getTime() + offset * DAY_MS), 'UTC');
-  const assign = (title, doneMeans, difficulty = 'medium') =>
+  const assign = (title, doneMeans, due, difficulty = 'medium') =>
     work.create(boss, {
       title,
       difficulty,
       details: '',
       doneMeans,
-      neededBy: null,
+      neededBy: due,
       employeeId: employee._id,
       timezone: 'UTC',
     });
-  const estimate = (a, dueDate, note = '') =>
-    work.estimate(
+  const sign = (a, note = '') =>
+    work.sign(
       a,
       employee,
-      {
-        dueDate,
-        hours: 6,
-        note,
-        termsHash: work.termsHash(a),
-        signatureType: 'typed',
-        signature: 'Mia',
-      },
+      { note, termsHash: work.termsHash(a), signatureType: 'typed', signature: 'Mia' },
       '127.0.0.1',
     );
-  const approve = (a) =>
-    work.decide(a, boss, { approve: true, proposalHash: a.proposal.hash });
 
-  // Late: Mia signed for two days ago and has not submitted.
+  // Late: due two days ago and not submitted.
   const lateDue = day(-2);
   clock.advanceDays(-8);
-  const late = await assign(
-    'Run the vibration test',
-    'Test done and results uploaded',
-    'hard',
+  const late = await sign(
+    await assign(
+      'Run the vibration test',
+      'Test done and results uploaded',
+      lateDue,
+      'hard',
+    ),
   );
-  await approve(await estimate(late, lateDue));
+  await work.addUpdate(late, employee, { text: 'Test rig set up. First run done.' });
   clock.reset();
 
   // Finished on time.
-  let done = await assign(
-    'Order spare propellers',
-    'Order placed and receipt shared',
-    'easy',
+  let done = await sign(
+    await assign(
+      'Order spare propellers',
+      'Order placed and receipt shared',
+      day(3),
+      'easy',
+    ),
   );
-  done = await approve(await estimate(done, day(3)));
   done = await work.submit(done, employee, { note: 'Ordered. Receipt is shared.' });
   await work.review(done, boss, { approve: true, comment: 'Thanks' });
 
   // Waiting for the boss to review.
-  let review = await assign(
-    'Write the flight test notes',
-    'Notes cover all three flights',
+  const review = await sign(
+    await assign('Write the flight test notes', 'Notes cover all three flights', day(2)),
   );
-  review = await approve(await estimate(review, day(2)));
   await work.submit(review, employee, { note: 'Notes for all three flights added.' });
 
-  // Signed estimate waiting for approval.
-  const proposed = await assign('Calibrate the survey camera', 'Calibration file saved');
-  await estimate(proposed, day(5), 'I need the calibration board first.');
+  // Running, with an update.
+  const running = await sign(
+    await assign('Calibrate the survey camera', 'Calibration file saved', day(5)),
+    'I need the calibration board first.',
+  );
+  await work.addUpdate(running, employee, { text: 'Calibration board has arrived.' });
 
   await meetings.create(boss, {
     title: 'Weekly team meeting (sample link)',
@@ -100,7 +97,11 @@ async function seedWork(boss, employee) {
   });
 
   // Not accepted yet: the employee's turn.
-  await assign('Prepare the battery safety checklist', 'Checklist reviewed by the team');
+  await assign(
+    'Prepare the battery safety checklist',
+    'Checklist reviewed by the team',
+    day(7),
+  );
 }
 
 async function seedDemo(passwordHash) {

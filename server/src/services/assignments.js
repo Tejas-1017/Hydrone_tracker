@@ -1,6 +1,7 @@
-// A signed record of assigned work. The boss describes it, the employee gives a
-// finish date and signs, the boss approves. Each step is one guarded update to
-// one document, and agreements and history are only appended to.
+// A signed record of assigned work. The boss describes it and sets the finish
+// date (agreed offline in a meeting); the employee signs, which starts the work.
+// Each step is one guarded update to one document, and signatures, updates and
+// history are only appended to.
 const { createHash } = require('node:crypto');
 const { z } = require('zod');
 const Assignment = require('../models/Assignment');
@@ -19,7 +20,8 @@ const termsShape = {
   title: text(200),
   details: optionalText,
   doneMeans: text(5000),
-  neededBy: z.iso.date().nullable().default(null),
+  // The finish date the boss sets.
+  neededBy: z.iso.date('Choose the finish date'),
   difficulty: z.enum(['easy', 'medium', 'hard']).default('medium'),
 };
 
@@ -29,25 +31,15 @@ const schemas = {
     employeeId: z.string().regex(/^[a-f\d]{24}$/i, 'Choose an employee'),
     timezone: z.string().refine(isTimeZone, 'Unknown time zone'),
   }),
-  estimate: z.strictObject({
-    dueDate: z.iso.date(),
-    hours: z.number().positive().max(10000).nullable().default(null),
-    note: optionalText,
-    // Hash of the task wording the employee had on screen.
+  sign: z.strictObject({
+    // Hash of the task wording and date the employee had on screen.
     termsHash: hashField,
+    note: optionalText,
     signatureType: z.enum(['drawn', 'typed']),
     signature: z.string().trim().min(2).max(500_000),
     agreed: z.literal(true, 'You must tick the agreement box'),
   }),
-  decline: z.strictObject({ reason: text(5000), termsHash: hashField }),
-  decision: z.discriminatedUnion('approve', [
-    z.strictObject({ approve: z.literal(true), proposalHash: hashField }),
-    z.strictObject({
-      approve: z.literal(false),
-      proposalHash: hashField,
-      reason: text(5000),
-    }),
-  ]),
+  update: z.strictObject({ text: text(5000) }),
   submit: z.strictObject({ note: text(5000) }),
   review: z.discriminatedUnion('approve', [
     z.strictObject({ approve: z.literal(true), comment: optionalText }),
@@ -68,7 +60,7 @@ const termsOf = (a) => ({
   doneMeans: a.doneMeans,
   difficulty: a.difficulty,
 });
-const termsHash = (a) => sha256(termsOf(a));
+const termsHash = (a) => sha256({ ...termsOf(a), deadline: a.neededBy });
 
 const activeAgreement = (a) =>
   a.agreements.find((g) => g.version === a.activeVersion) ?? null;
@@ -126,7 +118,7 @@ async function create(boss, input) {
   if (String(employee._id) === String(boss._id)) {
     throw new HttpError(400, 'You cannot assign work to yourself');
   }
-  assertNotPast(input.neededBy, input.timezone, 'The "needed by" date');
+  assertNotPast(input.neededBy, input.timezone, 'The finish date');
   const saved = await Assignment.create({
     ...input,
     bossId: boss._id,
@@ -135,21 +127,20 @@ async function create(boss, input) {
   await notify(
     employee._id,
     `New work: ${saved.title}`,
-    'Please give your finish date and sign.',
+    `Finish by ${saved.neededBy}. Please read it and sign.`,
   );
   return saved;
 }
 
-/** The employee's signed estimate, or a signed request for a new date. */
-async function estimate(a, user, input, ip) {
-  requireStatus(a, 'awaiting_estimate', 'declined', 'in_progress');
+/** The employee's signature. It starts the work; no approval is needed. */
+async function sign(a, user, input, ip) {
+  // The last two are only on records made before signing alone started work.
+  requireStatus(a, 'awaiting_estimate', 'declined', 'awaiting_approval');
   if (input.termsHash !== termsHash(a)) {
     throw new HttpError(409, 'The task changed. Reload and read it again.');
   }
-  assertNotPast(input.dueDate, a.timezone, 'Your finish date');
-  const changing = a.status === 'in_progress';
-  if (changing && !input.note) {
-    throw new HttpError(400, 'Explain why you need a different date');
+  if (!a.neededBy || a.neededBy < localDate(clock.now(), a.timezone)) {
+    throw new HttpError(409, 'Ask your boss to set a new finish date first.');
   }
   if (
     input.signatureType === 'drawn' &&
@@ -160,87 +151,44 @@ async function estimate(a, user, input, ip) {
   if (input.signatureType === 'typed' && input.signature.length > 100) {
     throw new HttpError(400, 'The typed name is too long');
   }
-  const { dueDate, hours, note, signatureType, signature } = input;
+  const { note, signatureType, signature } = input;
   const terms = termsOf(a);
-  const proposal = {
-    terms,
-    dueDate,
-    hours,
-    note,
-    hash: sha256({ ...terms, dueDate, hours, employeeId: String(a.employeeId) }),
-    signatureType,
-    signature,
-    signedAt: clock.now(),
-    ip,
-  };
+  const dueDate = a.neededBy;
+  const version = a.agreements.length + 1;
   const saved = await commit(
     a,
-    { proposal, ...(!changing && { status: 'awaiting_approval' }) },
+    { status: 'in_progress', proposal: null, activeVersion: version },
     user,
-    changing
-      ? `signed a request to change the finish date to ${dueDate}`
-      : `signed an estimate: finish by ${dueDate}${hours ? `, about ${hours} hours` : ''}`,
+    `signed: will finish by ${dueDate}`,
     note,
-  );
-  await notify(a.bossId, `Estimate to review: ${a.title}`, `Proposed date: ${dueDate}`);
-  return saved;
-}
-
-function decline(a, user, { reason, termsHash: seen }) {
-  requireStatus(a, 'awaiting_estimate');
-  if (seen !== termsHash(a)) {
-    throw new HttpError(409, 'The task changed. Reload and read it again.');
-  }
-  return commit(a, { status: 'declined' }, user, 'did not accept this work', reason);
-}
-
-async function decide(a, boss, input) {
-  const { proposal } = a;
-  if (!proposal) throw new HttpError(409, 'There is nothing to approve');
-  requireStatus(a, 'awaiting_approval', 'in_progress');
-  if (input.proposalHash !== proposal.hash) {
-    throw new HttpError(409, 'The estimate changed. Reload and read it again.');
-  }
-  const changing = a.status === 'in_progress';
-  let saved;
-  if (input.approve) {
-    const version = a.agreements.length + 1;
-    // A new date must not hide that the old one was already missed.
-    const missed = lateness(a).overdue
-      ? ` (the earlier date ${activeAgreement(a).dueDate} had already passed)`
-      : '';
-    saved = await commit(
-      a,
-      { status: 'in_progress', proposal: null, activeVersion: version },
-      boss,
-      `approved version ${version}: due ${proposal.dueDate}${missed}`,
-      '',
-      {
-        agreements: {
-          ...proposal.toObject(),
-          version,
-          approvedAt: clock.now(),
-          approvedByName: boss.name,
-        },
+    {
+      agreements: {
+        terms,
+        dueDate,
+        note,
+        hash: sha256({ ...terms, dueDate, employeeId: String(a.employeeId) }),
+        signatureType,
+        signature,
+        signedAt: clock.now(),
+        ip,
+        version,
       },
-    );
-  } else {
-    saved = await commit(
-      a,
-      { proposal: null, ...(!changing && { status: 'awaiting_estimate' }) },
-      boss,
-      changing
-        ? 'refused the date change; the agreed date stays'
-        : 'asked for a new estimate',
-      input.reason,
-    );
-  }
+    },
+  );
   await notify(
-    a.employeeId,
-    `Estimate ${input.approve ? 'approved' : 'returned'}: ${a.title}`,
-    input.reason ?? `Due ${proposal.dueDate}`,
+    a.bossId,
+    `Signed: ${a.title}`,
+    `${user.name} signed. Finish by ${dueDate}.`,
   );
   return saved;
+}
+
+/** A progress note while the work is running. */
+function addUpdate(a, user, { text: note }) {
+  requireStatus(a, 'in_progress');
+  return commit(a, {}, user, 'added a work update', '', {
+    updates: { at: clock.now(), text: note },
+  });
 }
 
 function submit(a, user, { note }) {
@@ -284,7 +232,7 @@ async function revise(a, boss, input) {
     'in_progress',
     'submitted',
   );
-  assertNotPast(input.neededBy, a.timezone, 'The "needed by" date');
+  assertNotPast(input.neededBy, a.timezone, 'The finish date');
   const missed = lateness(a).overdue
     ? ` while it was overdue (due ${activeAgreement(a).dueDate})`
     : '';
@@ -298,7 +246,7 @@ async function revise(a, boss, input) {
       submittedAt: null,
     },
     boss,
-    `changed the task${missed}; a new signed estimate is needed`,
+    `changed the task${missed}; a new signature is needed`,
   );
   await notify(a.employeeId, `Task changed: ${saved.title}`, 'Please sign again.');
   return saved;
@@ -353,9 +301,8 @@ module.exports = {
   activeAgreement,
   lateness,
   create,
-  estimate,
-  decline,
-  decide,
+  sign,
+  addUpdate,
   submit,
   review,
   revise,

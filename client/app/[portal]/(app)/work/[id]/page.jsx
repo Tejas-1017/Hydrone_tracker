@@ -14,7 +14,7 @@ import {
   useAction,
   useLoad,
 } from '@/components/shared';
-import { EstimateForm, TermsFields, readTerms } from '@/components/work-forms';
+import { SignForm, TermsFields, readTerms } from '@/components/work-forms';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -30,6 +30,8 @@ import {
   POINT_RESULT,
   STEPS,
   agreementOf,
+  canSign,
+  needsSignature,
   myAction,
   stepOf,
   waitingText,
@@ -81,8 +83,8 @@ function Promise_({ record, name, heading, children }) {
 }
 
 function SignedDocument({ work, url }) {
-  const { proposal, agreements, activeVersion, employeeName } = work;
-  const signed = proposal ?? agreements.at(-1);
+  const { agreements, activeVersion, employeeName } = work;
+  const signed = agreements.at(-1);
   return (
     <Card className={signed ? 'border-emerald-600' : ''}>
       <CardHeader>
@@ -94,32 +96,19 @@ function SignedDocument({ work, url }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        {proposal && (
-          <Promise_
-            record={proposal}
-            name={employeeName}
-            heading="Signed, waiting for boss approval"
-          />
-        )}
         {agreements.toReversed().map((g) => (
           <Promise_
             key={g.version}
             record={g}
             name={employeeName}
-            heading={`Version ${g.version}: ${
-              g.version === activeVersion
-                ? 'approved and locked'
-                : 'replaced (kept on record)'
+            heading={`Signature ${g.version}: ${
+              g.version === activeVersion ? 'in force' : 'replaced (kept on record)'
             }`}
-          >
-            <p className="text-emerald-700">
-              ✓ Approved by {g.approvedByName}, {formatDateTime(g.approvedAt)}
-            </p>
-          </Promise_>
+          />
         ))}
         {!activeVersion && (
           <p className="text-sm text-muted-foreground">
-            No promise is approved right now, so this work cannot count as late.
+            Nothing is signed for the task as it stands, so it cannot count as late.
           </p>
         )}
         {signed && (
@@ -129,6 +118,27 @@ function SignedDocument({ work, url }) {
             </a>
           </Button>
         )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function Updates({ work }) {
+  if (!work.agreements.length) return null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">Work updates</CardTitle>
+        <CardDescription>These appear on the task sheet.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        {!work.updates?.length && <p>No updates yet.</p>}
+        {work.updates?.toReversed().map((u) => (
+          <div key={u.at} className="rounded-lg border p-3">
+            <p className="text-xs text-muted-foreground">{formatDateTime(u.at)}</p>
+            <p className="whitespace-pre-wrap">{u.text}</p>
+          </div>
+        ))}
       </CardContent>
     </Card>
   );
@@ -148,9 +158,7 @@ function ActionCard({ title, description, children }) {
 
 /** Only the forms this person can use right now. */
 function NextActions({ work, post }) {
-  const { status, myRole, proposal, notices } = work;
-  const [panel, setPanel] = useState(null);
-  const toggle = (name) => setPanel(panel === name ? null : name);
+  const { status, myRole, notices } = work;
 
   if (myRole === 'employee') {
     const waiting = notices.filter((n) => !n.repliedAt);
@@ -168,101 +176,57 @@ function NextActions({ work, post }) {
             </Form>
           </ActionCard>
         ))}
-        {['awaiting_estimate', 'declined'].includes(status) && (
-          <ActionCard
-            title="When can you finish this?"
-            description="Read the task below. Give your own date and sign it."
-          >
-            <EstimateForm work={work} onSend={(body) => post('estimate', body)} />
-            {status === 'awaiting_estimate' && (
-              <div className="border-t pt-3">
-                <Button variant="outline" onClick={() => toggle('decline')}>
-                  I cannot accept this
-                </Button>
-                {panel === 'decline' && (
-                  <div className="mt-3">
-                    <Form
-                      onSubmit={({ reason }) =>
-                        post('decline', { reason, termsHash: work.termsHash })
-                      }
-                      submitLabel="Send reason to boss"
-                    >
-                      <Field label="Why not?" name="reason" multiline required />
-                    </Form>
-                  </div>
-                )}
-              </div>
-            )}
-          </ActionCard>
-        )}
-        {status === 'in_progress' && (
-          <ActionCard
-            title="Finished?"
-            description="Say what you did. The submit time is recorded."
-          >
-            <Form
-              onSubmit={(body) => post('submit', body)}
-              submitLabel="Submit work"
-              success="Work submitted"
+        {needsSignature(work) &&
+          (canSign(work) ? (
+            <ActionCard
+              title={`Sign: finish by ${formatDay(work.neededBy)}`}
+              description="Read the task below, then sign. Work starts when you sign."
             >
-              <Field label="What did you complete?" name="note" multiline required />
-            </Form>
-            <div className="border-t pt-3">
-              {proposal ? (
-                <p className="text-sm">
-                  Your request for {formatDay(proposal.dueDate)} is waiting. Your signed
-                  date still counts until the boss approves.
-                </p>
-              ) : (
-                <Button variant="outline" onClick={() => toggle('change')}>
-                  I need a new date
-                </Button>
-              )}
-              {panel === 'change' && !proposal && (
-                <div className="mt-3">
-                  <EstimateForm
-                    work={work}
-                    changing
-                    onSend={(body) => post('estimate', body)}
-                  />
-                </div>
-              )}
-            </div>
-          </ActionCard>
+              <SignForm work={work} onSend={(body) => post('sign', body)} />
+            </ActionCard>
+          ) : (
+            <ActionCard
+              title="You cannot sign yet"
+              description="Ask your boss to set a new finish date."
+            />
+          ))}
+        {status === 'in_progress' && (
+          <>
+            <ActionCard
+              title="Add a work update"
+              description="What have you done so far? Your boss sees it on the task sheet."
+            >
+              <Form
+                onSubmit={(body) => post('updates', body)}
+                submitLabel="Add update"
+                success="Update added"
+                reset
+              >
+                <Field label="Update" name="text" multiline rows={3} required />
+              </Form>
+            </ActionCard>
+            <ActionCard
+              title="Finished?"
+              description="Say what you did. The submit time is recorded."
+            >
+              <Form
+                onSubmit={(body) => post('submit', body)}
+                submitLabel="Submit work"
+                success="Work submitted"
+              >
+                <Field label="What did you complete?" name="note" multiline required />
+              </Form>
+            </ActionCard>
+          </>
         )}
       </>
     );
   }
 
   if (myRole !== 'boss') return null;
-  const decision = (approve, reason) =>
-    post('decision', { approve, proposalHash: proposal.hash, ...(reason && { reason }) });
 
   return (
     <>
-      {proposal && (
-        <ActionCard
-          title={
-            status === 'in_progress'
-              ? `${work.employeeName} asks for a new date`
-              : `${work.employeeName} signed an estimate`
-          }
-          description="Approving locks it as the promise."
-        >
-          <p className="text-sm">Read the signed document above, then decide.</p>
-          <Button onClick={() => decision(true)}>
-            Approve: due {formatDay(proposal.dueDate)}
-          </Button>
-          <div className="border-t pt-3">
-            <Form
-              onSubmit={({ reason }) => decision(false, reason)}
-              submitLabel="Do not approve"
-            >
-              <Field label="If not, why?" name="reason" multiline rows={2} required />
-            </Form>
-          </div>
-        </ActionCard>
-      )}
       {status === 'submitted' && (
         <ActionCard title="Review the finished work">
           <p className="rounded-lg bg-slate-50 p-3 text-sm">
@@ -408,7 +372,7 @@ export default function WorkRecord() {
   };
   // For plain buttons: shows a failure as a message.
   const postSafely = (path, body) =>
-    ['decision', 'review'].includes(path) && body.approve
+    path === 'review' && body.approve
       ? action.run(() => post(path, body), 'Approved')
       : post(path, body);
 
@@ -467,7 +431,7 @@ export default function WorkRecord() {
           )}
           {work.neededBy && (
             <p>
-              <strong>Boss needs it by:</strong> {formatDay(work.neededBy)}
+              <strong>Finish by:</strong> {formatDay(work.neededBy)}
             </p>
           )}
           <p className="text-muted-foreground">Dates use {work.timezone} time.</p>
@@ -477,6 +441,7 @@ export default function WorkRecord() {
       <SignedDocument work={work} url={url} />
 
       <NextActions key={work.rev} work={work} post={postSafely} />
+      <Updates work={work} />
       <Notices work={work} />
 
       <Card>

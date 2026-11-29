@@ -56,24 +56,20 @@ describe('appraisal points', () => {
         title: 'Hard job',
         doneMeans: 'Done',
         difficulty: 'hard',
+        neededBy: '2026-03-06',
         employeeId: employee.id,
         timezone: 'UTC',
       })
       .expect(201);
     const url = `/api/assignments/${created.body.assignment._id}`;
-    const estimated = await employee.agent
-      .post(`${url}/estimate`)
+    await employee.agent
+      .post(`${url}/sign`)
       .send({
-        dueDate: '2026-03-06',
         termsHash: created.body.assignment.termsHash,
         signatureType: 'typed',
         signature: 'Employee',
         agreed: true,
       })
-      .expect(200);
-    await boss.agent
-      .post(`${url}/decision`)
-      .send({ approve: true, proposalHash: estimated.body.assignment.proposal.hash })
       .expect(200);
     clock.set('2026-03-04T09:00:00Z');
     const submitted = await employee.agent

@@ -1,7 +1,11 @@
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const { createApp } = require('../app');
 const Assignment = require('../models/Assignment');
 const clock = require('../services/clock');
-const { workDocument } = require('../services/workDocument');
+const { syncRecords } = require('../services/recordsFolder');
+const { workDocument, taskSheetDocument } = require('../services/workDocument');
 const { useDb, makeUser } = require('./helpers');
 
 useDb();
@@ -18,27 +22,26 @@ async function setup() {
     .send({
       title: 'Vibration test',
       doneMeans: 'Results uploaded',
+      neededBy: '2026-03-06',
       employeeId: employee.id,
       timezone: 'UTC',
     })
     .expect(201);
   const url = `${API}/${res.body.assignment._id}`;
   const get = async () => (await boss.agent.get(url).expect(200)).body.assignment;
-  const estimate = async (dueDate, extra = {}) =>
-    employee.agent.post(`${url}/estimate`).send({
-      dueDate,
-      hours: 6,
+  const sign = async (extra = {}) =>
+    employee.agent.post(`${url}/sign`).send({
       termsHash: (await get()).termsHash,
       signatureType: 'typed',
       signature: 'Employee Name',
       agreed: true,
       ...extra,
     });
-  const approve = async () =>
+  const revise = (neededBy, title = 'Vibration test') =>
     boss.agent
-      .post(`${url}/decision`)
-      .send({ approve: true, proposalHash: (await get()).proposal.hash });
-  return { boss, employee, other, url, get, estimate, approve };
+      .post(`${url}/revise`)
+      .send({ title, doneMeans: 'Results uploaded', neededBy });
+  return { boss, employee, other, url, get, sign, revise };
 }
 
 describe('assigning work', () => {
@@ -54,9 +57,8 @@ describe('assigning work', () => {
   });
 
   it('refuses a screen that shows a different user from the signed-in one', async () => {
-    const { boss, employee, url, get, estimate, approve } = await setup();
-    await estimate('2026-03-06');
-    await approve();
+    const { boss, employee, url, get, sign } = await setup();
+    await sign();
     // A tab still showing the boss, while the cookie now belongs to the employee.
     const res = await employee.agent
       .post(`${url}/submit`)
@@ -71,58 +73,86 @@ describe('assigning work', () => {
     await boss.agent.post(`${url}/submit`).send({ note: 'Done' }).expect(403);
   });
 
-  it('only the employee signs, only the boss approves', async () => {
-    const { boss, employee, url, get, estimate } = await setup();
-    await boss.agent.post(`${url}/estimate`).send({}).expect(403);
-    expect((await estimate('2026-03-06', { agreed: false })).status).toBe(400);
-    expect((await estimate('2026-03-01')).status).toBe(400); // in the past
-    expect((await estimate('2026-03-06', { termsHash: 'a'.repeat(64) })).status).toBe(
-      409,
-    );
-    expect((await estimate('2026-03-06')).status).toBe(200);
-    const { proposal } = await get();
-    const body = { approve: true, proposalHash: proposal.hash };
-    await employee.agent.post(`${url}/decision`).send(body).expect(403);
+  it('needs a finish date from the boss', async () => {
+    const { boss, employee } = await setup();
+    const body = {
+      title: 'No date',
+      doneMeans: 'x',
+      employeeId: employee.id,
+      timezone: 'UTC',
+    };
+    await boss.agent.post(API).send(body).expect(400);
     await boss.agent
-      .post(`${url}/decision`)
-      .send({ approve: false, proposalHash: proposal.hash })
-      .expect(400); // a reason is required
+      .post(API)
+      .send({ ...body, neededBy: '2026-03-01' })
+      .expect(400); // in the past
   });
 
-  it('locks the signed promise and keeps it when the date changes', async () => {
-    const { boss, employee, url, get, estimate, approve } = await setup();
-    await estimate('2026-03-06');
-    const results = await Promise.all([approve(), approve()]);
+  it('starts the work when the employee signs, with nothing to approve', async () => {
+    const { boss, employee, url, get, sign } = await setup();
+    await boss.agent.post(`${url}/sign`).send({}).expect(403);
+    expect((await sign({ agreed: false })).status).toBe(400);
+    expect((await sign({ dueDate: '2026-04-01' })).status).toBe(400); // not theirs
+    expect((await sign({ termsHash: 'a'.repeat(64) })).status).toBe(409);
+    const results = await Promise.all([sign(), sign()]);
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
-
-    let record = await get();
-    expect(record.status).toBe('in_progress');
+    const record = await get();
+    expect(record).toMatchObject({ status: 'in_progress', activeVersion: 1 });
     expect(record.agreements).toHaveLength(1);
     expect(record.agreements[0]).toMatchObject({
       dueDate: '2026-03-06',
       signature: 'Employee Name',
-      version: 1,
     });
     expect(record.agreements[0]).not.toHaveProperty('ip');
     expect((await Assignment.findById(record._id)).agreements[0].ip).toBeTruthy();
-
-    // A date change needs a reason, and changes nothing until approved.
-    expect((await estimate('2026-03-10')).status).toBe(400);
-    expect((await estimate('2026-03-10', { note: 'Part is late' })).status).toBe(200);
-    clock.set('2026-03-07T09:00:00Z');
-    expect((await get()).overdue).toBe(true);
-    await approve().then((r) => expect(r.status).toBe(200));
-    record = await get();
-    expect(record.agreements.map((g) => g.dueDate)).toEqual(['2026-03-06', '2026-03-10']);
-    expect(record.events.at(-1).text).toContain('2026-03-06 had already passed');
+    await boss.agent.post(`${url}/decision`).send({}).expect(404);
     await employee.agent.put(url).send({}).expect(404);
     await boss.agent.delete(url).expect(404);
   });
 
+  it('needs a new signature when the boss changes the date', async () => {
+    const { get, sign, revise } = await setup();
+    await sign();
+    const oldHash = (await get()).termsHash;
+    await revise('2026-03-10').expect(200);
+    expect(await get()).toMatchObject({
+      status: 'awaiting_estimate',
+      activeVersion: null,
+    });
+    expect((await sign({ termsHash: oldHash })).status).toBe(409);
+    expect((await sign()).status).toBe(200);
+    const record = await get();
+    expect(record.agreements.map((g) => g.dueDate)).toEqual(['2026-03-06', '2026-03-10']);
+  });
+
+  it('cannot be signed after the date has passed', async () => {
+    const { sign, revise } = await setup();
+    clock.set('2026-04-01T09:00:00Z');
+    expect((await sign()).status).toBe(409);
+    await revise('2026-04-10').expect(200);
+    expect((await sign()).status).toBe(200);
+  });
+
+  it('keeps updates, which only the employee can add while working', async () => {
+    const { boss, employee, url, get, sign } = await setup();
+    const add = (who, text) => who.agent.post(`${url}/updates`).send({ text });
+    await add(employee, 'too early').expect(409);
+    await sign();
+    await add(boss, 'not mine').expect(403);
+    await add(employee, '  ').expect(400);
+    await add(employee, 'Rig is built').expect(200);
+    await add(employee, 'First run done').expect(200);
+    expect((await get()).updates.map((u) => u.text)).toEqual([
+      'Rig is built',
+      'First run done',
+    ]);
+    await employee.agent.post(`${url}/submit`).send({ note: 'Done' }).expect(200);
+    await add(employee, 'too late').expect(409);
+  });
+
   it('flags lateness only after the whole agreed day, and records notices', async () => {
-    const { boss, employee, url, get, estimate, approve } = await setup();
-    await estimate('2026-03-06');
-    await approve();
+    const { boss, employee, url, get, sign } = await setup();
+    await sign();
     const notice = { message: 'This is late' };
     clock.set('2026-03-06T23:00:00Z');
     expect((await get()).overdue).toBe(false);
@@ -142,9 +172,8 @@ describe('assigning work', () => {
   });
 
   it('does not count review time, and keeps the date when sent back', async () => {
-    const { boss, employee, url, get, estimate, approve } = await setup();
-    await estimate('2026-03-06');
-    await approve();
+    const { boss, employee, url, get, sign } = await setup();
+    await sign();
     clock.set('2026-03-05T10:00:00Z');
     await employee.agent.post(`${url}/submit`).send({ note: 'Done' }).expect(200);
     clock.set('2026-03-20T10:00:00Z');
@@ -157,55 +186,57 @@ describe('assigning work', () => {
     expect(await get()).toMatchObject({ status: 'in_progress', overdue: true });
   });
 
-  it('never calls unsigned work late, and a changed task must be signed again', async () => {
-    const { boss, employee, url, get, estimate, approve } = await setup();
-    clock.set('2026-04-01T09:00:00Z');
-    await boss.agent.post(`${url}/late-notice`).send({ message: 'x' }).expect(409);
+  it('puts date, updates, status and signature in the PDFs', async () => {
+    const { boss, employee, other, url, get, sign } = await setup();
+    await sign();
     await employee.agent
-      .post(`${url}/decline`)
-      .send({ reason: 'Unclear', termsHash: (await get()).termsHash })
-      .expect(200);
-    await estimate('2026-04-10');
-    await approve();
-    const oldHash = (await get()).termsHash;
-    await boss.agent
-      .post(`${url}/revise`)
-      .send({ title: 'Vibration test v2', doneMeans: 'Report too' })
+      .post(`${url}/updates`)
+      .send({ text: 'Rig is built' })
       .expect(200);
     const record = await get();
-    expect(record).toMatchObject({ status: 'awaiting_estimate', activeVersion: null });
-    // The first promise is still on record with its original wording.
-    expect(record.agreements[0].terms.title).toBe('Vibration test');
-    expect((await estimate('2026-04-12', { termsHash: oldHash })).status).toBe(409);
-  });
-
-  it('gives the boss a dated signed document as soon as the employee signs', async () => {
-    const { boss, url, get, estimate, approve } = await setup();
-    const words = async () =>
-      workDocument(await get(), clock.now())
-        .map(([, value]) => (typeof value === 'string' ? value : ''))
-        .join('\n');
-    await estimate('2026-03-06');
+    const words = (blocks) =>
+      blocks.map(([, value]) => (typeof value === 'string' ? value : '')).join('\n');
+    for (const blocks of [
+      workDocument(record, clock.now()),
+      taskSheetDocument([record], clock.now()),
+    ]) {
+      const text = words(blocks);
+      expect(text).toContain('Finish date: 6 March 2026');
+      expect(text).toContain('Date signed: 2 March 2026');
+      expect(text).toContain('Rig is built');
+      expect(text).toContain('In progress');
+      expect(blocks.some(([kind]) => kind === 'signature')).toBe(true);
+    }
     await boss.agent
       .get(`${url}/pdf`)
       .expect(200)
       .expect('Content-Disposition', /work-signed-2026-03-02\.pdf/);
-    let text = await words();
-    expect(text).toContain('Date signed: 2 March 2026');
-    expect(text).toContain('Promised finish date: 6 March 2026');
-    expect(text).toContain('Date assigned: 2 March 2026');
-    expect(text).toContain('Boss approval: not approved yet');
-    clock.set('2026-03-03T09:00:00Z');
-    await approve();
-    text = await words();
-    expect(text).toContain('Date approved: 3 March 2026');
-    expect(text).toContain('Date signed: 2 March 2026');
+    for (const who of [boss, employee]) {
+      await who.agent
+        .get(`${API}/sheet`)
+        .expect(200)
+        .expect('Content-Disposition', /task-sheet-2026-03-02\.pdf/);
+    }
+    await boss.agent.get(`${API}/sheet?employeeId=${employee.id}`).expect(200);
+    // Others get nothing, even when they name the employee.
+    await other.agent.get(`${API}/sheet?employeeId=${employee.id}`).expect(404);
   });
 
-  it('exports the record as a PDF', async () => {
-    const { employee, url, estimate, approve } = await setup();
-    await estimate('2026-03-06');
-    await approve();
-    await employee.agent.get(`${url}/pdf`).expect(200).expect('Content-Type', /pdf/);
+  it('saves copies for each employee in the records folder', async () => {
+    const { sign } = await setup();
+    await sign();
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'records-'));
+    const seen = new Map();
+    expect(await syncRecords(folder, seen)).toBe(2);
+    expect(await syncRecords(folder, seen)).toBe(0); // nothing changed
+    const [person] = fs.readdirSync(folder);
+    const files = fs.readdirSync(path.join(folder, person)).sort();
+    expect(files[0]).toMatch(/^Signed - Vibration test .*\.pdf$/);
+    expect(files[1]).toBe('Task sheet 2026-03-02.pdf');
+    for (const f of files) {
+      const bytes = fs.readFileSync(path.join(folder, person, f));
+      expect(bytes.subarray(0, 4).toString()).toBe('%PDF');
+    }
+    fs.rmSync(folder, { recursive: true, force: true });
   });
 });

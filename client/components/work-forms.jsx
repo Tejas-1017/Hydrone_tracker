@@ -43,11 +43,12 @@ export function TermsFields({ values = {} }) {
         hint="Decides the appraisal points. The employee signs it too."
       />
       <Field
-        label="When do you need it? (optional)"
+        label="Finish date (deadline)"
         name="neededBy"
         type="date"
         min={today()}
-        hint="This is your wish. The promise is the date the employee signs."
+        hint="The date agreed in the meeting. The employee signs it."
+        required
         defaultValue={values.neededBy ?? ''}
       />
     </>
@@ -59,19 +60,15 @@ export const readTerms = (form) => ({
   details: form.details,
   doneMeans: form.doneMeans,
   difficulty: form.difficulty,
-  neededBy: form.neededBy || null,
+  neededBy: form.neededBy,
 });
 
-/** The employee's estimate and signature. `changing` asks for a new date. */
-export function EstimateForm({ work, changing, onSend }) {
+/** The employee's signature. Signing starts the work. */
+export function SignForm({ work, onSend }) {
   const { user } = useAuth();
   const [type, setType] = useState('typed');
   const [agreed, setAgreed] = useState(false);
-  const [dueDate, setDueDate] = useState('');
   const pad = useRef(null);
-  const promise = `I, ${user.name}, will finish "${work.title}" by ${
-    dueDate ? formatDay(dueDate) : '(pick a date)'
-  }.`;
 
   async function submit(form) {
     if (type === 'drawn' && pad.current.isEmpty()) {
@@ -79,8 +76,6 @@ export function EstimateForm({ work, changing, onSend }) {
     }
     if (!agreed) throw new Error('Tick the box to confirm your promise.');
     await onSend({
-      dueDate: form.dueDate,
-      hours: form.hours ? Number(form.hours) : null,
       note: form.note,
       termsHash: work.termsHash,
       signatureType: type,
@@ -90,36 +85,13 @@ export function EstimateForm({ work, changing, onSend }) {
   }
 
   return (
-    <Form
-      onSubmit={submit}
-      submitLabel={changing ? 'Sign and ask for this new date' : 'Sign and send to boss'}
-      success="Signed and sent"
-    >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field
-          label="I can finish by"
-          name="dueDate"
-          type="date"
-          min={today()}
-          value={dueDate}
-          onChange={(e) => setDueDate(e.target.value)}
-          required
-        />
-        <Field
-          label="Hours of work (optional)"
-          name="hours"
-          type="number"
-          min="0.5"
-          step="0.5"
-        />
-      </div>
+    <Form onSubmit={submit} submitLabel="Sign" success="Signed">
       <Field
-        label={changing ? 'Why do you need a new date?' : 'Note or concern (optional)'}
+        label="Note (optional)"
         name="note"
         multiline
         rows={2}
         hint="Raise problems now. This is saved with your signature."
-        required={changing}
       />
       <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm">
         <Checkbox
@@ -127,7 +99,8 @@ export function EstimateForm({ work, changing, onSend }) {
           onCheckedChange={(value) => setAgreed(value === true)}
         />
         <span>
-          <strong>My promise:</strong> {promise} I understand this is saved with my
+          <strong>My promise:</strong> I, {user.name}, will finish &quot;{work.title}
+          &quot; by {formatDay(work.neededBy)}. I understand this is saved with my
           signature.
         </span>
       </label>

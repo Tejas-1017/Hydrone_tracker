@@ -1,12 +1,17 @@
 // Note: pdfkit's built-in Helvetica covers Latin text only. Register a Unicode
 // font here if names or content use other scripts.
-const { workDocument } = require('./workDocument');
+const fs = require('node:fs');
+const { workDocument, taskSheetDocument } = require('./workDocument');
 const clock = require('./clock');
 
-function render(res, filename, draw) {
+function newDocument() {
   // Loaded on first use so the server starts quickly.
   const PDFDocument = require('pdfkit');
-  const doc = new PDFDocument({ margin: 50 });
+  return new PDFDocument({ margin: 50 });
+}
+
+function render(res, filename, draw) {
+  const doc = newDocument();
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   doc.pipe(res);
@@ -111,26 +116,53 @@ function drawSignature(doc, record) {
   }
 }
 
+function drawBlocks(doc, blocks) {
+  for (const [kind, value] of blocks) {
+    if (kind === 'title') {
+      doc.font('Helvetica-Bold').fontSize(18).text(value).font('Helvetica');
+    } else if (kind === 'heading') {
+      heading(doc, value);
+    } else if (kind === 'strong') {
+      doc.font('Helvetica-Bold').fontSize(11).text(value).font('Helvetica');
+    } else if (kind === 'signature') {
+      drawSignature(doc, value);
+    } else if (kind === 'page') {
+      doc.addPage();
+    } else {
+      body(doc, value);
+    }
+  }
+}
+
 /** The signed work document. Its wording comes from workDocument.js. */
 function workRecord(res, record) {
-  const signedOn = record.proposal ?? record.agreements.at(-1);
+  const signedOn = record.agreements.at(-1) ?? record.proposal;
   const date = signedOn
     ? `-signed-${new Date(signedOn.signedAt).toISOString().slice(0, 10)}`
     : '';
-  render(res, `work${date}.pdf`, (doc) => {
-    for (const [kind, value] of workDocument(record, clock.now())) {
-      if (kind === 'title') {
-        doc.font('Helvetica-Bold').fontSize(18).text(value).font('Helvetica');
-      } else if (kind === 'heading') {
-        heading(doc, value);
-      } else if (kind === 'strong') {
-        doc.font('Helvetica-Bold').fontSize(11).text(value).font('Helvetica');
-      } else if (kind === 'signature') {
-        drawSignature(doc, value);
-      } else {
-        body(doc, value);
-      }
-    }
+  render(res, `work${date}.pdf`, (doc) =>
+    drawBlocks(doc, workDocument(record, clock.now())),
+  );
+}
+
+function taskSheet(res, records) {
+  const date = clock.now().toISOString().slice(0, 10);
+  render(res, `task-sheet-${date}.pdf`, (doc) =>
+    drawBlocks(doc, taskSheetDocument(records, clock.now())),
+  );
+}
+
+/** Writes one PDF to a file on this computer. */
+function writeBlocks(file, blocks) {
+  return new Promise((resolve, reject) => {
+    const doc = newDocument();
+    const out = fs.createWriteStream(file);
+    out.on('finish', resolve);
+    out.on('error', reject);
+    doc.pipe(out);
+    drawBlocks(doc, blocks);
+    doc.end();
   });
 }
-module.exports = { signedProject, meetingRecord, workRecord };
+
+module.exports = { signedProject, meetingRecord, workRecord, taskSheet, writeBlocks };

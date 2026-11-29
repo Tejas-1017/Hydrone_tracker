@@ -28,7 +28,7 @@ export default function AssignWork() {
       <div>
         <h1 className="text-2xl font-bold">Assign work</h1>
         <p className="text-muted-foreground">
-          The employee will tell you when they can finish it, and sign.
+          Set the finish date agreed in the meeting. The employee then signs.
         </p>
       </div>
       <Form onSubmit={create} submitLabel="Send to employee" success="Work sent">

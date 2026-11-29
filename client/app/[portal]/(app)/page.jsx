@@ -5,6 +5,7 @@ import Link from '@/components/link';
 import { CircleCheck, Plus } from 'lucide-react';
 import { MeetingCard, isSoon } from '@/components/meeting-card';
 import { ErrorNote, Status } from '@/components/shared';
+import { TaskSheet } from '@/components/task-sheet';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth';
 import { DIFFICULTY, dateLine, isLate, myAction, workStatus } from '@/lib/work';
@@ -66,7 +67,7 @@ export default function Work() {
           <p className="text-muted-foreground">
             {canAssign
               ? 'Work you gave out. Every promise is signed and saved.'
-              : 'Work given to you. Say when you can finish it, then sign.'}
+              : 'Work given to you. Sign it, then add updates as you go.'}
           </p>
         </div>
         {canAssign && (
@@ -78,6 +79,7 @@ export default function Work() {
         )}
       </div>
       <ErrorNote error={error} />
+      <TaskSheet assignments={assignments} forBoss={canAssign} />
       {soon.map((m) => (
         <MeetingCard key={m._id} meeting={m} />
       ))}

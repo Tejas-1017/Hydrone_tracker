@@ -3,6 +3,8 @@
 // local OpenWA. Who may receive them is decided in the Boss section: only people
 // with WhatsApp ticked. The database login is asked once, then kept encrypted.
 // `npm run relay -- --forget` removes the saved login.
+const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const readline = require('node:readline');
 
@@ -16,10 +18,33 @@ const whatsapp = require('./services/whatsapp');
 const { processOne } = require('./services/relay');
 const { beat } = require('./services/relayStatus');
 const saved = require('./services/relaySecret');
+const { syncRecords } = require('./services/recordsFolder');
+const mongoose = require('mongoose');
 
 const PAUSE_MS = 5000; // also keeps the sending rate low
 const RETRY_CONNECT_MS = 10_000;
 const FIRST_TRIES = 12;
+const FILES_EVERY_MS = 60_000;
+const RECORDS_DIR =
+  process.env.RECORDS_DIR || path.join(os.homedir(), 'Desktop', 'Hydrone_records');
+// The storage limit of a free Atlas cluster.
+const FREE_LIMIT_MB = 512;
+
+async function printSize() {
+  const stats = await mongoose.connection.db.stats();
+  const mb = (bytes) => (bytes / 1024 / 1024).toFixed(2);
+  const line =
+    `Online database size: data ${mb(stats.dataSize)} MB, indexes ${mb(stats.indexSize)} MB, ` +
+    `${stats.objects} records. (This app's database only; a free cluster allows ${FREE_LIMIT_MB} MB in total.)`;
+  console.log(line);
+  fs.mkdirSync(RECORDS_DIR, { recursive: true });
+  fs.writeFileSync(
+    path.join(RECORDS_DIR, 'database-size.txt'),
+    `${new Date().toLocaleString()}
+${line}
+`,
+  );
+}
 
 function ask(question, { hidden = false } = {}) {
   return new Promise((resolve) => {
@@ -104,6 +129,10 @@ async function main() {
     'RELAY RUNNING. Keep this window open (you may minimise it). Ctrl+C stops it.\n' +
       'Messages go only to people with WhatsApp ticked in the Boss section.',
   );
+  await printSize().catch(() => console.log('Could not read the database size.'));
+  console.log(`PDF copies are saved in: ${RECORDS_DIR}`);
+  const seen = new Map();
+  let filesAt = 0;
   let wasReady = null;
   for (;;) {
     try {
@@ -126,6 +155,16 @@ async function main() {
       }
     } catch (err) {
       console.log(`Connection problem, trying again: ${err.name}`);
+    }
+    if (Date.now() - filesAt >= FILES_EVERY_MS) {
+      filesAt = Date.now();
+      try {
+        const count = await syncRecords(RECORDS_DIR, seen);
+        if (count) console.log(`Saved ${count} PDF file(s) in the records folder.`);
+      } catch (err) {
+        // For example a PDF left open in a viewer: tried again next minute.
+        console.log(`Could not save the PDF copies: ${err.code ?? err.name}`);
+      }
     }
     await wait(PAUSE_MS);
   }

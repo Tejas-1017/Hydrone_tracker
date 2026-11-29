@@ -7,6 +7,7 @@ const { requireAuth } = require('../middleware/auth');
 const { HttpError, parse, objectId } = require('../services/http');
 const service = require('../services/assignments');
 const pdf = require('../services/pdf');
+const { onSheet } = require('../services/workDocument');
 
 const router = Router();
 router.use(requireAuth);
@@ -115,6 +116,24 @@ router.get('/scores', async (req, res) => {
   res.json({ scores: scores.map((s) => ({ ...s, name: names.get(s.employeeId) })) });
 });
 
+// The combined task sheet for the next meeting. A boss gets the people they gave
+// work to (or one of them); an employee gets only their own.
+router.get('/sheet', async (req, res) => {
+  const query = parse(
+    z.object({ employeeId: objectId.optional(), from: z.iso.date().optional() }),
+    req.query,
+  );
+  const filter = { status: { $ne: 'cancelled' } };
+  if (req.user.globalRole !== 'admin') {
+    filter.$or = [{ bossId: req.user._id }, { employeeId: req.user._id }];
+  }
+  if (query.employeeId) filter.employeeId = query.employeeId;
+  const found = await Assignment.find(filter).sort({ createdAt: 1 }).limit(500);
+  const records = onSheet(await present(found, req.user), query.from);
+  if (!records.length) throw new HttpError(404, 'There are no tasks for the sheet');
+  pdf.taskSheet(res, records);
+});
+
 router.get('/:id', load(), (req, res) => send(res, req.assignment, req.user));
 
 /** POST /:id/<path> by one of the two people, with a validated body. */
@@ -125,12 +144,11 @@ function action(path, who, schema, run) {
   });
 }
 const { schemas } = service;
-action('estimate', 'employee', schemas.estimate, (a, u, input, req) =>
-  service.estimate(a, u, input, req.ip),
+action('sign', 'employee', schemas.sign, (a, u, input, req) =>
+  service.sign(a, u, input, req.ip),
 );
-action('decline', 'employee', schemas.decline, service.decline);
+action('updates', 'employee', schemas.update, service.addUpdate);
 action('submit', 'employee', schemas.submit, service.submit);
-action('decision', 'boss', schemas.decision, service.decide);
 action('review', 'boss', schemas.review, service.review);
 action('revise', 'boss', schemas.revise, service.revise);
 action('cancel', 'boss', schemas.cancel, service.cancel);
