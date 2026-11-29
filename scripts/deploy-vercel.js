@@ -3,6 +3,7 @@
 // a demo password; they are not shown, saved to a file or put on a command line.
 const { spawnSync } = require('node:child_process');
 const { randomBytes } = require('node:crypto');
+const fs = require('node:fs');
 const path = require('node:path');
 const readline = require('node:readline');
 
@@ -57,19 +58,24 @@ async function main() {
     stop('Vercel sign-in did not finish.');
   }
 
-  step('2. Connect this folder to a Vercel project');
-  console.log('If asked about the directory with your code, answer: client');
-  if (!vercel('link')) stop('The project was not linked.');
+  // A folder that is already linked has had its project set up.
+  if (fs.existsSync(path.join(ROOT, '.vercel', 'project.json'))) {
+    console.log('Project already linked and set up: skipping steps 2 and 3.');
+  } else {
+    step('2. Connect this folder to a Vercel project');
+    console.log('If asked about the directory with your code, answer: client');
+    if (!vercel('link')) stop('The project was not linked.');
 
-  step('3. One setting in the Vercel website');
-  console.log(
-    'Open your project at https://vercel.com, then Settings > Build and Deployment:\n' +
-      '  Root Directory = client\n' +
-      '  Keep "Include source files outside of the Root Directory" ON\n' +
-      '  Framework Preset = Next.js\n' +
-      'Press Save.',
-  );
-  await ask('Press Enter here when saved... ');
+    step('3. One setting in the Vercel website');
+    console.log(
+      'Open your project at https://vercel.com, then Settings > Build and Deployment:\n' +
+        '  Root Directory = client\n' +
+        '  Keep "Include source files outside of the Root Directory" ON\n' +
+        '  Framework Preset = Next.js\n' +
+        'Press Save.',
+    );
+    await ask('Press Enter here when saved... ');
+  }
 
   step('4. Your online database (MongoDB Atlas, see DEPLOY.md part 1)');
   const uri = await ask('Paste the connection string (hidden), then press Enter: ', {
