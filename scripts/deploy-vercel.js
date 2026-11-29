@@ -52,6 +52,28 @@ function stop(message) {
 
 const step = (text) => console.log(`\n=== ${text}`);
 
+/**
+ * With DB_HOST set, only the database password is asked for and the address is
+ * built here. Otherwise the whole connection string is pasted.
+ */
+async function readDatabaseAddress() {
+  const host = process.env.DB_HOST;
+  if (!host) {
+    return ask('Paste the connection string (hidden), then press Enter: ', {
+      hidden: true,
+    });
+  }
+  const user =
+    (await ask('Database username (press Enter for tracker_demo): ')) || 'tracker_demo';
+  console.log(`Database server: ${host}`);
+  const secret = await ask(
+    `Type or paste the DATABASE password of ${user} (hidden), then press Enter: `,
+    { hidden: true },
+  );
+  if (!secret) stop('The database password is empty.');
+  // Encoding keeps symbols such as @ or # from breaking the address.
+  return `mongodb+srv://${encodeURIComponent(user)}:${encodeURIComponent(secret)}@${host}/project-tracker?retryWrites=true&w=majority`;
+}
 async function main() {
   step('1. Vercel sign-in (approve in your browser if asked)');
   if (!vercel('whoami', { quiet: true }) && !vercel('login')) {
@@ -78,9 +100,7 @@ async function main() {
   }
 
   step('4. Your online database (MongoDB Atlas, see DEPLOY.md part 1)');
-  const uri = await ask('Paste the connection string (hidden), then press Enter: ', {
-    hidden: true,
-  });
+  const uri = await readDatabaseAddress();
   if (!/^mongodb(\+srv)?:\/\/.+@.+\/[^/?]+/.test(uri)) {
     stop('It must look like mongodb+srv://USER:PASSWORD@host/project-tracker?...');
   }
