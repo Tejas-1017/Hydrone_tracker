@@ -3,6 +3,18 @@
 This publishes a **demo with sample data** on a public address. Do not enter real
 employee details until the "Before real use" list in `DEMO.md` is done.
 
+## Quick way
+
+Do part 1 below (create the Atlas database), then run this **in your own
+terminal** and answer its questions:
+
+```powershell
+npm run deploy:vercel
+```
+
+It signs you in to Vercel, links the project, adds sample data, saves the
+settings and publishes. Parts 2 and 3 are the same steps by hand.
+
 ## What works online, and what does not
 
 | Works                                              | Does not work (or not yet)                                                                          |

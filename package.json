@@ -13,6 +13,7 @@
     "demo:live": "npm run demo -w server -- --live",
     "send-test": "npm run send-test -w server --",
     "seed:online": "npm run seed:online -w server",
+    "deploy:vercel": "node scripts/deploy-vercel.js",
     "app": "npm run app -w server",
     "lint": "eslint .",
     "format": "prettier --write .",
