@@ -2,6 +2,7 @@ const { Router } = require('express');
 const { requireAuth } = require('../middleware/auth');
 const { HttpError, parse, objectId } = require('../services/http');
 const employees = require('../services/employees');
+const relayStatus = require('../services/relayStatus');
 
 const router = Router();
 router.use(requireAuth, (req, res, next) => {
@@ -15,6 +16,14 @@ const idOf = (req) => parse(objectId, req.params.id);
 
 router.get('/', async (req, res) => {
   res.json({ employees: await employees.list(req.user) });
+});
+
+router.get('/whatsapp', async (req, res) => {
+  const list = await employees.list(req.user);
+  const names = new Map(list.filter((e) => e.phone).map((e) => [e.phone, e.name]));
+  const status = await relayStatus.summary([...names.keys()]);
+  const recent = status.recent?.map(({ to, ...m }) => ({ ...m, name: names.get(to) }));
+  res.json({ ...status, recent });
 });
 
 router.post('/', async (req, res) => {

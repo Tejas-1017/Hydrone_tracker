@@ -58,4 +58,19 @@ async function deliver(message) {
   if (!response.ok) throw new Error(`WhatsApp gateway replied ${response.status}`);
 }
 
-module.exports = { send, deliver, isConfigured, request };
+/** Whether the gateway's WhatsApp session can send right now. */
+async function sessionReady() {
+  const base = config.WHATSAPP_API_URL.replace(/\/+$/, '');
+  const session = encodeURIComponent(config.WHATSAPP_SESSION_ID);
+  try {
+    const response = await fetch(`${base}/api/sessions/${session}`, {
+      headers: { 'X-API-Key': config.WHATSAPP_API_TOKEN },
+      signal: AbortSignal.timeout(10_000),
+    });
+    return response.ok && (await response.json()).status === 'ready';
+  } catch {
+    return false;
+  }
+}
+
+module.exports = { send, deliver, isConfigured, request, sessionReady };

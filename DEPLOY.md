@@ -124,14 +124,16 @@ only makes outgoing connections; nothing on it is opened to the internet.
 1. In Vercel set `WHATSAPP_MODE` to `relay` and publish again. The OpenWA address,
    key and session ID stay only in `server/.env` on your computer.
 2. Start Docker Desktop and OpenWA, check the session is `ready`.
-3. Run, and keep the window open:
-   ```powershell
-   $env:DB_HOST = "coursera.fvh9hov.mongodb.net"
-   npm run relay
-   ```
-   It asks for the database password and the **only numbers it may message**.
+3. Double-click `start-whatsapp.cmd` and keep the window open. The first time it
+   asks for the online database address, username and password. Windows then
+   keeps them encrypted for your account, outside this folder. To remove them:
+   `npm run relay -- --forget`.
 
-Queued messages wait while the relay is off, and are dropped after 6 hours. The
-app's "accepted for sending" means **queued**; the relay window shows whether
-OpenWA accepted each one. That still does not prove it arrived. The Atlas access
-list must allow your computer too.
+**Who gets messages** is decided in the Boss section: only people with WhatsApp
+ticked, checked again at the moment of sending. Anyone who can sign in as a boss
+can therefore send messages from your WhatsApp number, so protect that password.
+
+The Boss section's Employees page shows whether the laptop is connected and what
+happened to recent messages. Messages wait while the laptop or WhatsApp is off,
+and are dropped after 6 hours. "Sent" means OpenWA accepted the message; it does
+not prove it arrived. The Atlas access list must allow your computer too.

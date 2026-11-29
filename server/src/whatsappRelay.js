@@ -1,7 +1,8 @@
-// Run on the computer with OpenWA: npm run relay
+// Run on the computer with OpenWA: npm run relay (or start-whatsapp.cmd).
 // It takes WhatsApp messages queued by the ONLINE app and sends them through your
-// local OpenWA. It asks for the database password (hidden, never saved) and for
-// the only phone numbers it may message.
+// local OpenWA. Who may receive them is decided in the Boss section: only people
+// with WhatsApp ticked. The database login is asked once, then kept encrypted.
+// `npm run relay -- --forget` removes the saved login.
 const path = require('node:path');
 const readline = require('node:readline');
 
@@ -12,7 +13,9 @@ process.env.JWT_SECRET ||= 'unused-by-this-script-'.repeat(2);
 
 const { connectDb, disconnectDb } = require('./db');
 const whatsapp = require('./services/whatsapp');
-const { processOne, digits } = require('./services/relay');
+const { processOne } = require('./services/relay');
+const { beat } = require('./services/relayStatus');
+const saved = require('./services/relaySecret');
 
 const PAUSE_MS = 5000; // also keeps the sending rate low
 
@@ -35,39 +38,77 @@ function ask(question, { hidden = false } = {}) {
 }
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const connect = ({ host, user, secret }) =>
+  connectDb(
+    `mongodb+srv://${encodeURIComponent(user)}:${encodeURIComponent(secret)}@${host}/project-tracker?retryWrites=true&w=majority`,
+  );
+const wrongLogin = (err) => /auth/i.test(err.message);
 
-async function main() {
-  if (!whatsapp.isConfigured()) {
-    throw new Error('Fill in the three WHATSAPP_ settings in server/.env first.');
-  }
-  const host = process.env.DB_HOST;
-  if (!host) throw new Error('Set DB_HOST to your database server address.');
+async function askLogin() {
+  console.log('First time only: the login of your ONLINE database.');
+  const host =
+    process.env.DB_HOST || (await ask('Database address (like name.abc.mongodb.net): '));
   const user =
     (await ask('Database username (press Enter for tracker_demo): ')) || 'tracker_demo';
   const secret = await ask(`DATABASE password of ${user} (hidden): `, { hidden: true });
-  console.log(
-    '\nType the phone numbers that AGREED to receive messages, with country code,\n' +
-      'separated by commas. Nothing is sent to any other number.',
-  );
-  const typed = await ask('Allowed numbers: ');
-  const allowed = new Set(
-    typed
-      .split(',')
-      .map(digits)
-      .filter((n) => n.length >= 8),
-  );
-  if (!allowed.size) throw new Error('Add at least one number, such as +919999999999.');
+  return { host, user, secret };
+}
 
-  console.log('Connecting...');
-  await connectDb(
-    `mongodb+srv://${encodeURIComponent(user)}:${encodeURIComponent(secret)}@${host}/project-tracker?retryWrites=true&w=majority`,
-  );
+/** Connects with the saved login, asking only when there is none. */
+async function signIn() {
+  const remembered = saved.load();
+  const login = remembered ?? (await askLogin());
+  for (;;) {
+    console.log('Connecting...');
+    try {
+      await connect(login);
+      break;
+    } catch (err) {
+      await disconnectDb();
+      if (remembered && wrongLogin(err)) {
+        saved.forget();
+        console.log('The saved login no longer works. Start again to enter it.');
+      }
+      if (!remembered || wrongLogin(err)) throw err;
+      // Usually no internet yet, for example just after starting the laptop.
+      console.log('Cannot reach the database. Trying again in 30 seconds.');
+      await wait(30_000);
+    }
+  }
+  if (!remembered && saved.save(login)) {
+    console.log('Login saved on this computer (encrypted). You will not be asked again.');
+  }
+}
+
+async function main() {
+  if (process.argv.includes('--forget')) {
+    saved.forget();
+    console.log('Saved login removed.');
+    return;
+  }
+  if (!whatsapp.isConfigured()) {
+    throw new Error('Fill in the three WHATSAPP_ settings in server/.env first.');
+  }
+  await signIn();
   console.log(
-    `RELAY RUNNING for ${allowed.size} number(s). Keep this window open. Ctrl+C stops it.`,
+    'RELAY RUNNING. Keep this window open (you may minimise it). Ctrl+C stops it.\n' +
+      'Messages go only to people with WhatsApp ticked in the Boss section.',
   );
+  let wasReady = null;
   for (;;) {
     try {
-      const result = await processOne(allowed);
+      const ready = await whatsapp.sessionReady();
+      if (ready !== wasReady) {
+        console.log(
+          ready
+            ? 'WhatsApp is connected.'
+            : 'WhatsApp is NOT connected: start Docker Desktop and check OpenWA. Messages are waiting.',
+        );
+        wasReady = ready;
+      }
+      await beat(ready);
+      // While WhatsApp is down, leave messages waiting instead of failing them.
+      const result = ready ? await processOne() : null;
       if (result) {
         const why = result.error ? ` (${result.error})` : '';
         const time = new Date().toLocaleTimeString();
@@ -82,9 +123,7 @@ async function main() {
 
 main().catch(async (err) => {
   console.error(
-    /auth/i.test(err.message)
-      ? 'The database username or password is wrong.'
-      : err.message,
+    wrongLogin(err) ? 'The database username or password is wrong.' : err.message,
   );
   await disconnectDb();
   process.exitCode = 1;

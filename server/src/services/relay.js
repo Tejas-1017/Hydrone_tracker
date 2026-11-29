@@ -1,6 +1,7 @@
 // Sends queued WhatsApp messages. Runs on the computer that has OpenWA, so
 // nothing on that computer has to be reachable from the internet.
 const OutboxMessage = require('../models/OutboxMessage');
+const User = require('../models/User');
 const whatsapp = require('./whatsapp');
 
 const MAX_ATTEMPTS = 3;
@@ -13,11 +14,14 @@ const digits = (value) => String(value).replace(/\D/g, '');
 const finish = (id, status) =>
   OutboxMessage.updateOne({ _id: id }, { status, message: null, finishedAt: new Date() });
 
-/**
- * Handles one waiting message. Returns what happened, or null if none is due.
- * `allowed` is the set of numbers (digits only) this computer may message.
- */
-async function processOne(allowed, deliver = whatsapp.deliver) {
+/** Checked at sending time, so unticking WhatsApp stops waiting messages too. */
+const hasAgreed = async (phone) =>
+  Boolean(
+    await User.exists({ phone, whatsappOptIn: true, whatsappOptedOut: { $ne: true } }),
+  );
+
+/** Handles one waiting message. Returns what happened, or null if none is due. */
+async function processOne(deliver = whatsapp.deliver) {
   const now = new Date();
   await OutboxMessage.updateMany(
     { status: 'pending', createdAt: { $lt: new Date(now - EXPIRES_MS) } },
@@ -37,7 +41,7 @@ async function processOne(allowed, deliver = whatsapp.deliver) {
   );
   if (!job) return null;
   const result = { to: `...${digits(job.to).slice(-4)}`, status: 'sent' };
-  if (!allowed.has(digits(job.to))) {
+  if (!(await hasAgreed(job.to))) {
     result.status = 'blocked';
     await finish(job._id, 'blocked');
     return result;
@@ -61,4 +65,4 @@ async function processOne(allowed, deliver = whatsapp.deliver) {
   return result;
 }
 
-module.exports = { processOne, digits };
+module.exports = { processOne };

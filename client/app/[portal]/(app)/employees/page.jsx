@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -187,6 +187,63 @@ function EmployeeRow({ employee, onChange, onInvitation }) {
   );
 }
 
+const MESSAGE_STATES = {
+  pending: ['Waiting for the laptop', 'warn'],
+  sending: ['Sending', 'warn'],
+  sent: ['Sent', 'good'],
+  failed: ['Failed', 'bad'],
+  blocked: ['Not sent: WhatsApp is off', 'bad'],
+  expired: ['Not sent: waited over 6 hours', 'bad'],
+};
+
+/** Online only: is the laptop that sends WhatsApp connected? */
+function WhatsAppStatus() {
+  const { data, reload } = useLoad(() => api('/employees/whatsapp'), []);
+  useEffect(() => {
+    const timer = setInterval(reload, 15_000);
+    return () => clearInterval(timer);
+  }, [reload]);
+  if (!data?.relay) return null;
+  const [label, tone] = !data.laptopOnline
+    ? ['Laptop not connected', 'bad']
+    : data.whatsappReady
+      ? ['Ready to send', 'good']
+      : ['Laptop connected, WhatsApp is not', 'warn'];
+
+  return (
+    <div className="space-y-2 rounded-lg border p-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-semibold">WhatsApp</p>
+        <Status label={label} tone={tone} />
+      </div>
+      <p className="text-muted-foreground">
+        {data.whatsappReady
+          ? 'Messages are sent from the laptop within a few seconds.'
+          : 'On the laptop, start Docker Desktop and open start-whatsapp. Messages wait up to 6 hours.'}
+        {data.waiting > 0 && ` Waiting now: ${data.waiting}.`}
+      </p>
+      {data.recent.length > 0 && (
+        <details>
+          <summary className="cursor-pointer">Latest messages</summary>
+          <ul className="mt-2 space-y-1">
+            {data.recent.map((m) => (
+              <li key={m.id} className="flex flex-wrap items-center gap-2">
+                <span>
+                  {m.name} · {new Date(m.createdAt).toLocaleString()}
+                </span>
+                <Status
+                  label={MESSAGE_STATES[m.status][0]}
+                  tone={MESSAGE_STATES[m.status][1]}
+                />
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
 function Directory() {
   const { data, error, reload } = useLoad(() => api('/employees'), []);
   const [adding, setAdding] = useState(false);
@@ -211,6 +268,7 @@ function Directory() {
           <Plus /> {adding ? 'Close' : 'Add employee'}
         </Button>
       </div>
+      <WhatsAppStatus />
       <Invitation invitation={invitation} />
       {adding && (
         <div className="rounded-lg border bg-slate-50 p-4">
