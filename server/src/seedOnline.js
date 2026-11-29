@@ -43,6 +43,15 @@ async function main() {
 main()
   .catch((err) => {
     console.error(err.message);
+    if (/auth/i.test(err.message)) {
+      console.error('=> The database username or password is wrong.');
+    } else if (/not authorized/i.test(err.message)) {
+      console.error('=> This database user needs readWrite on project-tracker.');
+    } else if (/server selection|timed out|ENOTFOUND|ECONN/i.test(err.message)) {
+      console.error(
+        '=> Could not reach it: check Network Access and that the cluster is not paused.',
+      );
+    }
     process.exitCode = 1;
   })
   .finally(disconnectDb);

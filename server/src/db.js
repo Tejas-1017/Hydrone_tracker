@@ -1,7 +1,8 @@
 const mongoose = require('mongoose');
 
 async function connectDb(uri) {
-  await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
+  // Online databases can be slow to answer, especially after being resumed.
+  await mongoose.connect(uri, { serverSelectionTimeoutMS: 20000 });
 }
 
 async function disconnectDb() {
