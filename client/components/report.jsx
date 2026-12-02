@@ -43,7 +43,7 @@ function Numbers({ input }) {
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {stats.map(([value, label]) => (
-          <div key={label} className="rounded-lg border bg-white p-3">
+          <div key={label} className="rounded-2xl border border-line bg-surface-2 p-3">
             <p className="text-xl font-bold">{value}</p>
             <p className="text-xs text-muted-foreground">{label}</p>
           </div>
@@ -60,7 +60,7 @@ function Body({ content }) {
       <p className="leading-relaxed">{content.summary}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {LISTS.map(([key, label]) => (
-          <div key={key} className="rounded-lg border bg-white p-3">
+          <div key={key} className="rounded-2xl border border-line bg-surface-2 p-3">
             <h3 className="mb-1 font-semibold">{label}</h3>
             {content[key].length ? (
               <ul className="list-disc space-y-1 pl-5 text-sm">
@@ -161,7 +161,7 @@ export function ReportPanel({ base, report, isLead, canGenerate, onChange }) {
           <CardDescription>
             {isLead
               ? 'A draft is written automatically 24 hours before the meeting.'
-              : 'You will see the report here once the boss publishes it.'}
+              : 'You will see the report here once the admin publishes it.'}
           </CardDescription>
         </CardHeader>
         {isLead && <CardContent>{generate}</CardContent>}
@@ -177,20 +177,20 @@ export function ReportPanel({ base, report, isLead, canGenerate, onChange }) {
           Progress report
           <Status {...HEALTH[report.generatedJson.status]} />
           <Status
-            label={isDraft ? 'Draft: only the boss can see it' : 'Published'}
+            label={isDraft ? 'Draft: only the admin can see it' : 'Published'}
             tone={isDraft ? 'warn' : 'good'}
           />
         </CardTitle>
         <CardDescription>
           Written by {report.model}
-          {report.editedBy && ', then edited by the boss'}
+          {report.editedBy && ', then edited by the admin'}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <Numbers input={report.inputJson} />
         {view === 'report' && <Body content={report.generatedJson} />}
         {view === 'source' && (
-          <pre className="max-h-96 overflow-auto rounded-lg bg-slate-100 p-3 text-xs">
+          <pre className="max-h-96 overflow-auto rounded-lg bg-surface-3 p-3 text-xs">
             {JSON.stringify(report.inputJson, null, 2)}
           </pre>
         )}

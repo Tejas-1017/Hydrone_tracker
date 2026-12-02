@@ -14,7 +14,7 @@ export default function Profile() {
   return (
     <>
       <div>
-        <h1 className="text-2xl font-bold">My details and password</h1>
+        <h1 className="text-3xl font-bold tracking-tight">My details and password</h1>
         <p className="text-muted-foreground">
           Emails go to {user.email}. Add your number to also get WhatsApp messages about
           meetings and work.
@@ -40,7 +40,7 @@ export default function Profile() {
           name="phone"
           type="tel"
           placeholder="+91 99999 99999"
-          hint="Start with + and your country code. Your boss can also see it if they manage your details."
+          hint="Start with + and your country code. Your admin can also see it if they manage your details."
           defaultValue={data.contact.phone}
         />
         <label className="flex items-center gap-2 text-sm">

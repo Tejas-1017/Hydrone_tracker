@@ -4,7 +4,7 @@ import { CHOOSABLE_ROLES, ROLES } from '@/lib/labels';
 const STAGES = [
   [
     'Write the project',
-    'The boss writes what will be done, sets a deadline and adds people.',
+    'The admin writes what will be done, sets a deadline and adds people.',
   ],
   [
     'Everyone signs',
@@ -16,20 +16,20 @@ const STAGES = [
   ],
   [
     'Progress report',
-    'A draft is written 24 hours before the meeting. The boss checks it and publishes it.',
+    'A draft is written 24 hours before the meeting. The admin checks it and publishes it.',
   ],
   [
     'Meeting and minutes',
-    'The scribe or boss records what happened. Minutes are then locked.',
+    'The scribe or admin records what happened. Minutes are then locked.',
   ],
 ];
 
 const WORK_STEPS = [
-  'The boss assigns a task, says what counts as done and sets the finish date.',
+  'The admin assigns a task, says what counts as done and sets the finish date.',
   'The employee signs. The signature is saved and work starts.',
   'The employee adds updates. The task sheet PDF shows them for the next meeting.',
-  'The employee submits the work. The boss approves it or sends it back.',
-  'If it is late, the boss sends a notice and the employee replies. All of it is saved.',
+  'The employee submits the work. The admin approves it or sends it back.',
+  'If it is late, the admin sends a notice and the employee replies. All of it is saved.',
 ];
 
 export default function Help() {

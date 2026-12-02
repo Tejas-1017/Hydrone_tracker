@@ -27,11 +27,10 @@ const ICONS = {
   minutes: Lock,
 };
 const COLORS = [
-  'bg-indigo-600',
-  'bg-emerald-600',
-  'bg-amber-600',
-  'bg-rose-600',
-  'bg-sky-600',
+  'bg-brand-2',
+  'bg-brand-3',
+  'bg-brand-4',
+  'bg-brand-1 ring-1 ring-brand-4/50',
 ];
 
 const time = (at) => new Date(at).toLocaleTimeString(undefined, { timeStyle: 'short' });
@@ -74,7 +73,7 @@ function Open({ item, base }) {
     tasks: 'See tasks',
   }[tab];
   return (
-    <Link href={href} className="text-sm font-medium text-primary hover:underline">
+    <Link href={href} className="text-sm font-medium text-brand-5 hover:underline">
       {label}
     </Link>
   );
@@ -115,12 +114,12 @@ function Update({ item, base }) {
           <span className="text-muted-foreground">{time(item.at)}</span>
         </p>
         {item.task && (
-          <p className="mt-1 rounded-md border-l-4 border-primary bg-slate-50 px-3 py-1.5 font-medium">
+          <p className="mt-1 rounded-md border-l-4 border-primary bg-surface-2 px-3 py-1.5 font-medium">
             {item.task}
           </p>
         )}
         {item.checkin && (
-          <dl className="mt-1 rounded-md border-l-4 border-slate-300 bg-slate-50 px-3 py-1.5">
+          <dl className="mt-1 rounded-md border-l-4 border-edge bg-surface-2 px-3 py-1.5">
             {[
               ['Done', item.checkin.done],
               ['Blocked', item.checkin.blocked],

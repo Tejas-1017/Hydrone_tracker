@@ -37,7 +37,7 @@ function Record({ minutes, canWrite, onAddendum }) {
           </div>
         )}
         {minutes.addenda.map((a, i) => (
-          <div key={i} className="border-l-4 border-amber-300 pl-3 text-sm">
+          <div key={i} className="border-l-4 border-brand-6/50 pl-3 text-sm">
             <p className="font-semibold">
               Correction by {a.writtenBy?.name}, {formatDateTime(a.at)}
             </p>
@@ -91,7 +91,7 @@ export function Minutes({ base, meeting, canWrite, members, onChange }) {
   const started = hasStarted(meeting);
   const open = started && ['scheduled', 'missed'].includes(meeting.status);
   if (!open || !canWrite) {
-    let reason = 'Only the note-taker (scribe) or the boss can write the minutes.';
+    let reason = 'Only the note-taker (scribe) or the admin can write the minutes.';
     if (!started) reason = 'You can write minutes once the meeting has started.';
     else if (!open) reason = 'This meeting does not accept minutes.';
     return (
@@ -139,7 +139,7 @@ export function Minutes({ base, meeting, canWrite, members, onChange }) {
             Add a new task from this meeting
           </label>
           {withTask && (
-            <div className="space-y-4 rounded-lg border bg-slate-50 p-3">
+            <div className="space-y-4 rounded-2xl border border-line bg-surface-2 p-3">
               <Field label="What needs doing?" name="title" required />
               <Field
                 label="Who will do it?"

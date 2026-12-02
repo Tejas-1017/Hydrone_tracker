@@ -48,14 +48,14 @@ function guidance(meeting, report, { isLead, canWrite, myRole, checkedIn }) {
   if (hasStarted(meeting)) {
     return canWrite
       ? 'The meeting has started. Write the minutes in the Minutes tab.'
-      : 'Waiting for the scribe or boss to write the minutes.';
+      : 'Waiting for the scribe or admin to write the minutes.';
   }
   if (['lead', 'member'].includes(myRole) && !checkedIn) {
     return 'Send your check-in before the meeting.';
   }
   if (report?.status === 'published') return 'The report is ready to read.';
   if (isLead && report) return 'Review the draft report, then publish it.';
-  return 'Preparation is under way. The report appears once the boss publishes it.';
+  return 'Preparation is under way. The report appears once the admin publishes it.';
 }
 
 function Settings({ base, meeting, members, onChange }) {
@@ -71,7 +71,7 @@ function Settings({ base, meeting, members, onChange }) {
     <Card>
       <CardHeader>
         <CardTitle>Meeting settings</CardTitle>
-        <CardDescription>Only the boss sees this.</CardDescription>
+        <CardDescription>Only the admin sees this.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
         <Field
@@ -84,7 +84,10 @@ function Settings({ base, meeting, members, onChange }) {
               'Scribe saved',
             )
           }
-          options={[['none', 'No scribe (the boss writes them)'], ...assignable(members)]}
+          options={[
+            ['none', 'No scribe (the admin writes them)'],
+            ...assignable(members),
+          ]}
         />
         {meeting.status === 'scheduled' && (
           <>
@@ -149,12 +152,14 @@ function MeetingView() {
 
   return (
     <>
-      <Link href={projectPath} className="text-sm text-primary hover:underline">
+      <Link href={projectPath} className="text-sm text-brand-5 hover:underline">
         ← {project.title}
       </Link>
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold">Week {meeting.weekNumber} meeting</h1>
+          <h1 className="text-3xl font-bold tracking-tight">
+            Week {meeting.weekNumber} meeting
+          </h1>
           <Status {...meetingStatus(meeting)} />
         </div>
         <p className="text-sm text-muted-foreground">

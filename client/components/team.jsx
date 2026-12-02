@@ -1,9 +1,13 @@
 'use client';
 
-import { Confirm, Field, Form, useAction } from '@/components/shared';
+import { useState } from 'react';
+import { Plus, UserMinus, X } from 'lucide-react';
+import { Avatar } from '@/components/avatar';
+import { Confirm, Field, Form, Status, useAction } from '@/components/shared';
 import { Button } from '@/components/ui/button';
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -18,6 +22,7 @@ const RESIGN = 'This changes a signed project, so everyone must sign again.';
 export function Team({ project, members, isLead, onChange }) {
   const base = `/projects/${project._id}`;
   const action = useAction();
+  const [adding, setAdding] = useState(false);
   const isDraft = project.status === 'draft';
   const editable = isLead && project.status !== 'completed';
 
@@ -42,58 +47,33 @@ export function Team({ project, members, isLead, onChange }) {
       await api(`${base}/amend`, { method: 'POST', body: { upsertMembers: [member] } });
     }
     await onChange();
+    setAdding(false);
   }
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>People on this project</CardTitle>
-        {editable && !isDraft && <CardDescription>{RESIGN}</CardDescription>}
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <ul className="space-y-2">
-          {members.map((m) => {
-            const button = (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={action.busy}
-                onClick={isDraft ? () => remove(m) : undefined}
-              >
-                Remove
-              </Button>
-            );
-            return (
-              <li
-                key={m.userId}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white p-3"
-              >
-                <div>
-                  <p className="font-medium">{m.name}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {ROLES[m.projectRole].label}: {ROLES[m.projectRole].help}
-                    {m.mustSign && ' · must sign'}
-                  </p>
-                </div>
-                {editable &&
-                  (isDraft ? (
-                    button
-                  ) : (
-                    <Confirm
-                      trigger={button}
-                      title={`Remove ${m.name}?`}
-                      description={RESIGN}
-                      confirmLabel="Remove"
-                      onConfirm={() => remove(m)}
-                    />
-                  ))}
-              </li>
-            );
-          })}
-        </ul>
+        <CardDescription>
+          {members.length} {members.length === 1 ? 'person' : 'people'}
+          {editable && !isDraft ? `. ${RESIGN}` : ''}
+        </CardDescription>
         {editable && (
-          <div className="rounded-lg border bg-slate-50 p-4">
-            <h3 className="mb-3 font-medium">Add someone</h3>
+          <CardAction>
+            <Button
+              variant={adding ? 'outline' : 'default'}
+              size="sm"
+              onClick={() => setAdding((v) => !v)}
+            >
+              {adding ? <X /> : <Plus />} {adding ? 'Close' : 'Add person'}
+            </Button>
+          </CardAction>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {editable && adding && (
+          <div className="rounded-2xl border border-brand-4/30 bg-surface-2 p-4 animate-in duration-300 fade-in slide-in-from-top-2">
+            <h3 className="mb-3 text-base font-semibold">Add someone</h3>
             <Form
               onSubmit={add}
               submitLabel={isDraft ? 'Add person' : 'Add and ask everyone to sign again'}
@@ -116,12 +96,61 @@ export function Team({ project, members, isLead, onChange }) {
                   `${ROLES[value].label}: ${ROLES[value].help}`,
                 ])}
               />
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex items-center gap-2.5 text-sm">
                 <Checkbox name="mustSign" /> This person must sign the project
               </label>
             </Form>
           </div>
         )}
+
+        <ul className="space-y-2.5">
+          {members.map((m) => {
+            const button = (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={action.busy}
+                onClick={isDraft ? () => remove(m) : undefined}
+                className="text-brand-6/80 hover:text-foreground"
+              >
+                <UserMinus /> Remove
+              </Button>
+            );
+            return (
+              <li
+                key={m.userId}
+                className="flex items-center gap-3 rounded-2xl border border-line bg-surface-2 p-3 transition-colors hover:border-brand-4/30 hover:bg-surface-3"
+              >
+                <Avatar name={m.name} className="size-11" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate text-[15px] font-semibold">{m.name}</p>
+                    <Status
+                      label={ROLES[m.projectRole].label}
+                      tone={m.projectRole === 'lead' ? 'info' : 'neutral'}
+                    />
+                    {m.mustSign && <Status label="Must sign" tone="warn" />}
+                  </div>
+                  <p className="mt-0.5 truncate text-sm text-brand-6/60">
+                    {ROLES[m.projectRole].help}
+                  </p>
+                </div>
+                {editable &&
+                  (isDraft ? (
+                    button
+                  ) : (
+                    <Confirm
+                      trigger={button}
+                      title={`Remove ${m.name}?`}
+                      description={RESIGN}
+                      confirmLabel="Remove"
+                      onConfirm={() => remove(m)}
+                    />
+                  ))}
+              </li>
+            );
+          })}
+        </ul>
       </CardContent>
     </Card>
   );

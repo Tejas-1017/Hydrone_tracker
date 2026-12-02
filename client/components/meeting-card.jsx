@@ -17,7 +17,8 @@ export function MeetingCard({ meeting, children }) {
     <div
       className={cn(
         'space-y-2 rounded-lg border p-4',
-        soon && 'border-amber-500 bg-amber-50',
+        soon &&
+          'border-brand-4/50 bg-brand-3/10 shadow-md shadow-black/15 ring-1 ring-line',
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">

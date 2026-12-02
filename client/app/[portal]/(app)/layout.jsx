@@ -4,7 +4,10 @@ import { usePortalRouter } from '@/components/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Menu } from 'lucide-react';
+import { LogoMark } from '@/components/brand/logo';
 import { ChangePassword } from '@/components/change-password';
+import { BrandLoader } from '@/components/brand/loader';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { Loading } from '@/components/shared';
 import { Sidebar } from '@/components/sidebar';
 import { Button } from '@/components/ui/button';
@@ -113,34 +116,43 @@ export default function AppLayout({ children }) {
 
   if (user?.mustChangePassword) {
     return (
-      <main className="mx-auto max-w-md space-y-4 p-6">
-        <h1 className="text-2xl font-bold">Choose your own password</h1>
-        <p className="text-muted-foreground">
-          You signed in with a temporary password. Choose one that only you know. Until
-          then nothing else opens.
-        </p>
-        <ChangePassword
-          currentLabel="Temporary password"
-          onDone={() => window.location.assign(`/${portal}`)}
-        />
-        <Button
-          variant="link"
-          className="px-0"
-          onClick={() =>
-            api('/auth/logout', { method: 'POST' }).then(() => router.replace('/login'))
-          }
-        >
-          Sign out
-        </Button>
+      <main className="relative grid min-h-dvh place-items-center p-6">
+        <ThemeToggle className="absolute top-4 right-5" />
+        <div className="w-full max-w-md space-y-5 rounded-3xl bg-surface p-8 ring-1 ring-edge backdrop-blur-xl">
+          <LogoMark className="size-12" />
+          <h1 className="text-3xl font-bold tracking-tight">Choose your own password</h1>
+          <p className="text-muted-foreground">
+            You signed in with a temporary password. Choose one that only you know. Until
+            then nothing else opens.
+          </p>
+          <ChangePassword
+            currentLabel="Temporary password"
+            onDone={() => window.location.assign(`/${portal}`)}
+          />
+          <Button
+            variant="link"
+            className="px-0"
+            onClick={() =>
+              api('/auth/logout', { method: 'POST' }).then(() => router.replace('/login'))
+            }
+          >
+            Sign out
+          </Button>
+        </div>
       </main>
     );
   }
 
   if (!user || !core) {
+    if (error) {
+      return (
+        <main className="mx-auto max-w-3xl p-8">
+          <Loading error={error} />
+        </main>
+      );
+    }
     return (
-      <main className="mx-auto max-w-3xl p-6">
-        <Loading error={error} />
-      </main>
+      <BrandLoader message={user ? 'Loading your workspace' : 'Checking your sign-in'} />
     );
   }
 
@@ -159,10 +171,10 @@ export default function AppLayout({ children }) {
           refresh,
         }}
       >
-        <div className="flex h-dvh bg-white">
+        <div className="relative flex h-dvh overflow-hidden bg-background">
           <div
             className={cn(
-              'fixed inset-y-0 left-0 z-40 w-64 shrink-0 md:static md:block',
+              'fixed inset-y-0 left-0 z-40 w-60 shrink-0 md:static md:block',
               menuOpen ? 'block' : 'hidden',
             )}
           >
@@ -172,21 +184,31 @@ export default function AppLayout({ children }) {
             <button
               type="button"
               aria-label="Close menu"
-              className="fixed inset-0 z-30 bg-black/40 md:hidden"
+              className="fixed inset-0 z-30 bg-black/70 backdrop-blur-sm md:hidden"
               onClick={() => setMenuPath(null)}
             />
           )}
-          <div className="flex min-w-0 flex-1 flex-col">
-            <div className="flex items-center gap-2 border-b p-2 md:hidden">
-              <Button variant="outline" size="sm" onClick={() => setMenuPath(pathname)}>
+          <div className="relative flex min-w-0 flex-1 flex-col">
+            {/* A slim bar that is on every page: menu button on phones, theme switch always. */}
+            <div className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-sidebar/70 px-4 backdrop-blur-xl">
+              <Button
+                variant="outline"
+                size="sm"
+                className="md:hidden"
+                onClick={() => setMenuPath(pathname)}
+              >
                 <Menu /> Menu
               </Button>
+              <LogoMark className="size-7 md:hidden" />
+              <ThemeToggle className="ml-auto" />
             </div>
             <main key={pathname} className="min-h-0 flex-1 overflow-y-auto">
               {isChannel ? (
                 children
               ) : (
-                <div className="mx-auto max-w-3xl space-y-5 p-6">{children}</div>
+                <div className="stagger mx-auto max-w-6xl space-y-6 p-5 sm:p-8">
+                  {children}
+                </div>
               )}
             </main>
           </div>

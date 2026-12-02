@@ -32,7 +32,7 @@ export default function Invite() {
         <CardHeader>
           <CardTitle>Set your password</CardTitle>
           <CardDescription>
-            Choose a password only you know. Do not share it, not even with your boss:
+            Choose a password only you know. Do not share it, not even with your admin:
             your signature depends on it.
           </CardDescription>
         </CardHeader>

@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useId, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, CircleCheck, Clock, Info, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
+import { LogoMark } from '@/components/brand/logo';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,6 +17,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -30,16 +32,22 @@ import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
 const TONES = {
-  good: 'bg-emerald-100 text-emerald-800',
-  warn: 'bg-amber-100 text-amber-900',
-  bad: 'bg-red-100 text-red-800',
-  info: 'bg-blue-100 text-blue-800',
-  neutral: 'bg-slate-100 text-slate-700',
+  good: 'bg-ocean-cyan/15 text-ice-1 ring-1 ring-ocean-cyan/35',
+  warn: 'bg-hover text-ice-2 ring-1 ring-edge',
+  bad: 'bg-bad text-bad-fg font-bold ring-1 ring-edge',
+  info: 'bg-brand-4/20 text-brand-5 ring-1 ring-brand-4/45',
+  neutral: 'bg-hover text-brand-6 ring-1 ring-edge',
 };
+const TONE_ICONS = { good: CircleCheck, warn: Clock, bad: TriangleAlert, info: Info };
 
 export function Status({ label, tone = 'neutral' }) {
+  const Icon = TONE_ICONS[tone];
   return (
-    <Badge variant="secondary" className={TONES[tone]}>
+    <Badge
+      variant="secondary"
+      className={cn('animate-in duration-500 fade-in zoom-in-95', TONES[tone])}
+    >
+      {Icon && <Icon className="size-3" />}
       {label}
     </Badge>
   );
@@ -63,6 +71,18 @@ export function Field({ label, hint, multiline, options, ...props }) {
           ))}
         </SelectContent>
       </Select>
+    );
+  } else if (props.type === 'date' || props.type === 'datetime-local') {
+    // The browser's own calendar cannot be styled, so dates use ours.
+    control = (
+      <DatePicker
+        id={id}
+        name={props.name}
+        defaultValue={props.defaultValue}
+        min={props.min}
+        required={props.required}
+        withTime={props.type === 'datetime-local'}
+      />
     );
   } else {
     const Control = multiline ? Textarea : Input;
@@ -170,7 +190,7 @@ export function Steps({ steps, current }) {
           <span
             className={cn(
               'flex size-6 items-center justify-center rounded-full border text-xs font-semibold',
-              i < current && 'border-emerald-600 bg-emerald-600 text-white',
+              i < current && 'border-ocean-cyan bg-ocean-cyan text-[#04121c]',
               i === current && 'border-primary bg-primary text-primary-foreground',
               i > current && 'text-muted-foreground',
             )}
@@ -188,9 +208,9 @@ export function Steps({ steps, current }) {
 
 export function NextStep({ children, action }) {
   return (
-    <Alert className="border-blue-200 bg-blue-50">
+    <Alert className="border-brand-4/30 bg-brand-3/10">
       <AlertTitle>What happens now</AlertTitle>
-      <AlertDescription className="text-slate-700">
+      <AlertDescription className="text-brand-6">
         <p>{children}</p>
         {action && <div className="mt-3">{action}</div>}
       </AlertDescription>
@@ -201,7 +221,11 @@ export function NextStep({ children, action }) {
 export function Loading({ error }) {
   if (error) return <ErrorNote error={error} />;
   return (
-    <div className="space-y-3" role="status" aria-label="Loading">
+    <div className="space-y-4" role="status" aria-label="Loading">
+      <div className="flex items-center gap-3 text-brand-6/80">
+        <LogoMark animated className="size-10" />
+        <span className="text-sm font-medium">Loading…</span>
+      </div>
       <Skeleton className="h-10 w-2/3" />
       <Skeleton className="h-40 w-full" />
     </div>

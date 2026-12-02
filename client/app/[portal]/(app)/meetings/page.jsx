@@ -142,7 +142,7 @@ export default function Meetings() {
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Meetings</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Meetings</h1>
           <p className="text-muted-foreground">
             Reminders go to everyone invited, and the organiser, 24 hours and 1 hour
             before.
@@ -155,7 +155,7 @@ export default function Meetings() {
         )}
       </div>
       {editing === 'new' && (
-        <div className="rounded-lg border bg-slate-50 p-4">
+        <div className="rounded-2xl border border-line bg-surface-2 p-4">
           <MeetingForm onSaved={() => setEditing(null)} />
         </div>
       )}
@@ -188,7 +188,7 @@ export default function Meetings() {
                 }
               />
               {editing === m._id && (
-                <div className="w-full rounded-lg border bg-white p-4">
+                <div className="w-full rounded-2xl border border-line bg-surface-2 p-4">
                   <MeetingForm meeting={m} onSaved={() => setEditing(null)} />
                 </div>
               )}

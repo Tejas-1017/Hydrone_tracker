@@ -28,7 +28,7 @@ export function TaskRow({ task, projectId, canEdit, detail, onChange }) {
     }, 'Task updated');
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-white p-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface-2 p-3">
       <div className="min-w-0">
         <p
           className={cn(

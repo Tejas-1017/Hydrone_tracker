@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from '@/components/link';
 import { CircleCheck, Plus } from 'lucide-react';
 import { MeetingCard, isSoon } from '@/components/meeting-card';
+import { CountUp } from '@/components/count-up';
 import { ErrorNote, Status } from '@/components/shared';
 import { TaskSheet } from '@/components/task-sheet';
 import { Button } from '@/components/ui/button';
@@ -31,19 +32,23 @@ function WorkCard({ a }) {
     <Link
       href={`/work/${a._id}`}
       className={cn(
-        'block space-y-1 rounded-lg border p-4 hover:border-primary',
-        a.overdue && 'border-l-4 border-l-red-500',
+        'group block space-y-1.5 rounded-2xl border border-line bg-surface p-5 transition hover:-translate-y-0.5 hover:border-brand-4/40 hover:shadow-md shadow-black/15',
+        a.overdue && 'border-l-4 border-l-brand-6',
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-semibold">{a.title}</p>
+        <p className="text-base font-semibold">{a.title}</p>
         <Status {...workStatus(a)} />
       </div>
       <p className="text-sm text-muted-foreground">
         {other} · {DIFFICULTY[a.difficulty]} · {dateLine(a)}
         {a.points && ` · ${a.points.total} points`}
       </p>
-      {action && <p className="text-sm font-semibold text-primary">→ {action}</p>}
+      {action && (
+        <p className="pt-1 text-sm font-semibold text-brand-5 transition-transform group-hover:translate-x-0.5">
+          → {action}
+        </p>
+      )}
     </Link>
   );
 }
@@ -61,17 +66,17 @@ export default function Work() {
 
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Work</h1>
-          <p className="text-muted-foreground">
+          <h1 className="text-3xl font-bold tracking-tight">Work</h1>
+          <p className="mt-1 text-base text-brand-6/80">
             {canAssign
               ? 'Work you gave out. Every promise is signed and saved.'
               : 'Work given to you. Sign it, then add updates as you go.'}
           </p>
         </div>
         {canAssign && (
-          <Button asChild>
+          <Button asChild size="lg">
             <Link href="/work/new">
               <Plus /> Assign work
             </Link>
@@ -84,7 +89,7 @@ export default function Work() {
         <MeetingCard key={m._id} meeting={m} />
       ))}
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {FILTERS.map(([key, label, test]) => (
           <button
             key={key}
@@ -92,27 +97,29 @@ export default function Work() {
             aria-pressed={filter === key}
             onClick={() => setChosen(key)}
             className={cn(
-              'rounded-lg border p-3 text-left',
-              filter === key && 'border-primary bg-blue-50',
+              'rounded-2xl border border-line bg-surface p-4 text-left transition hover:-translate-y-0.5 hover:border-brand-4/40',
+              filter === key && 'border-ocean-cyan/50 bg-ocean-cyan/[0.07]',
             )}
           >
             <span
               className={cn(
-                'block text-2xl font-bold',
-                key === 'late' && count(test) > 0 && 'text-red-600',
+                'font-heading block text-4xl font-bold tracking-tight',
+                key === 'late' && count(test) > 0 && 'text-brand-6',
               )}
             >
-              {count(test)}
+              <CountUp value={count(test)} />
             </span>
-            <span className="text-sm">{label}</span>
+            <span className="mt-1 block text-sm font-medium text-brand-6/80">
+              {label}
+            </span>
           </button>
         ))}
       </div>
 
       <div className="space-y-2">
         {shown.length === 0 && (
-          <p className="flex items-center gap-2 rounded-lg border p-4 text-sm">
-            <CircleCheck className="size-5 text-emerald-600" /> Nothing here.
+          <p className="flex items-center justify-center gap-3 rounded-2xl border border-dashed border-edge bg-surface-2/60 p-10 text-base text-brand-6/80">
+            <CircleCheck className="size-6 text-brand-5" /> Nothing here.
           </p>
         )}
         {shown.map((a) => (

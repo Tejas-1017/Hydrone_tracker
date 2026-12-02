@@ -11,7 +11,7 @@ import { DIFFICULTY, today } from '@/lib/work';
 
 const POINTS = { easy: 10, medium: 20, hard: 30 };
 
-/** What the boss writes about a piece of work. */
+/** What the admin writes about a piece of work. */
 export function TermsFields({ values = {} }) {
   return (
     <>
@@ -93,7 +93,7 @@ export function SignForm({ work, onSend }) {
         rows={2}
         hint="Raise problems now. This is saved with your signature."
       />
-      <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm">
+      <label className="flex items-start gap-2 rounded-lg bg-brand-3/10 ring-1 ring-brand-4/25 p-3 text-sm">
         <Checkbox
           checked={agreed}
           onCheckedChange={(value) => setAgreed(value === true)}

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import SignaturePad from 'signature_pad';
-import { ErrorNote, Field, Form, useLoad } from '@/components/shared';
+import { Avatar } from '@/components/avatar';
+import { ErrorNote, Field, Form, Status, useLoad } from '@/components/shared';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -11,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -103,36 +105,52 @@ export function SignatureList({ project, members }) {
     [project._id, project.revision, project.pendingSignerIds.length],
   );
   const signed = new Map(data?.signatures.map((s) => [s.userId?._id, s]));
+  const required = members.filter((m) => m.mustSign);
+  const done = required.filter((m) => signed.has(m.userId)).length;
   return (
     <Card>
       <CardHeader>
         <CardTitle>Who has signed</CardTitle>
+        <CardDescription>
+          {done} of {required.length} signed
+        </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className="space-y-2.5">
         <ErrorNote error={error} />
-        {members
-          .filter((m) => m.mustSign)
-          .map((m) => {
-            const signature = signed.get(m.userId);
-            return (
-              <div
-                key={m.userId}
-                className="flex flex-wrap justify-between gap-2 rounded-lg border bg-white p-3 text-sm"
-              >
-                <span className="font-medium">
-                  {m.name}
-                  {m.userId === user.id && ' (you)'}
+        {required.length > 0 && (
+          <Progress value={(done / required.length) * 100} className="mb-1" />
+        )}
+        {required.map((m) => {
+          const signature = signed.get(m.userId);
+          return (
+            <div
+              key={m.userId}
+              className="flex items-center gap-3 rounded-2xl border border-line bg-surface-2 p-3"
+            >
+              <Avatar name={m.name} />
+              <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">
+                {m.name}
+                {m.userId === user.id && (
+                  <span className="ml-1.5 font-normal text-brand-6/60">(you)</span>
+                )}
+              </span>
+              {signature ? (
+                <span className="flex flex-col items-end gap-0.5">
+                  <Status label="Signed" tone="good" />
+                  <span className="text-xs text-brand-6/60">
+                    {formatDateTime(signature.signedAt)}
+                  </span>
                 </span>
-                <span className={signature ? 'text-emerald-700' : 'text-amber-700'}>
-                  {signature
-                    ? `✓ Signed ${formatDateTime(signature.signedAt)}`
-                    : 'Not signed yet'}
-                </span>
-              </div>
-            );
-          })}
+              ) : (
+                <Status label="Not signed yet" tone="warn" />
+              )}
+            </div>
+          );
+        })}
         <details className="pt-2 text-xs text-muted-foreground">
-          <summary className="cursor-pointer">Document fingerprint (SHA-256)</summary>
+          <summary className="cursor-pointer transition-colors hover:text-foreground">
+            Document fingerprint (SHA-256)
+          </summary>
           <p className="mt-1 break-all">{project.documentHash}</p>
         </details>
       </CardContent>

@@ -73,7 +73,7 @@ function Invitation({ invitation }) {
   if (!invitation) return null;
   if (invitation.temporary) {
     return (
-      <div className="space-y-1 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
+      <div className="space-y-1 rounded-lg bg-brand-5/10 ring-1 ring-brand-5/20 p-3 text-sm text-brand-5">
         <p>
           <strong>Now give the employee these three things:</strong> the sign-in address,
           their email and the temporary password you typed. They will then choose their
@@ -91,14 +91,14 @@ function Invitation({ invitation }) {
   }
   if (!invitation.link) {
     return (
-      <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
+      <p className="rounded-lg bg-brand-5/10 ring-1 ring-brand-5/20 p-3 text-sm text-brand-5">
         The invitation was accepted for sending by {invitation.sent.join(' and ')}. Ask
         them to check that it arrived.
       </p>
     );
   }
   return (
-    <div className="space-y-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+    <div className="space-y-2 rounded-lg bg-brand-6/10 ring-1 ring-brand-6/20 p-3 text-sm text-brand-6">
       <p>
         <strong>The invitation was not sent</strong>
         {invitation.failed.length
@@ -107,7 +107,7 @@ function Invitation({ invitation }) {
         . Give this link to the employee only. It works once, for 72 hours, and sets their
         password.
       </p>
-      <p className="rounded bg-white p-2 break-all">{invitation.link}</p>
+      <p className="rounded bg-surface-2 p-2 break-all">{invitation.link}</p>
       <Button
         size="sm"
         variant="outline"
@@ -213,7 +213,7 @@ function EmployeeRow({ employee, onChange, onInvitation }) {
         )}
       </div>
       {setting && employee.waiting && (
-        <div className="rounded-lg bg-slate-50 p-3">
+        <div className="rounded-lg bg-surface-2 p-3">
           <Form
             onSubmit={async (form) => {
               await api(`${base}/temporary-password`, {
@@ -231,7 +231,7 @@ function EmployeeRow({ employee, onChange, onInvitation }) {
         </div>
       )}
       {editing && (
-        <div className="rounded-lg bg-slate-50 p-3">
+        <div className="rounded-lg bg-surface-2 p-3">
           <Form
             onSubmit={async (form) => {
               await api(base, { method: 'PATCH', body: readDetails(form) });
@@ -316,7 +316,7 @@ function Directory() {
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Employees</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Employees</h1>
           <p className="text-muted-foreground">
             Their email and phone are used for work and meeting messages.
           </p>
@@ -333,7 +333,7 @@ function Directory() {
       <WhatsAppStatus />
       <Invitation invitation={invitation} />
       {adding && (
-        <div className="rounded-lg border bg-slate-50 p-4">
+        <div className="rounded-2xl border border-line bg-surface-2 p-4">
           <Form
             onSubmit={async (form) => {
               const result = await api('/employees', {
@@ -373,7 +373,7 @@ function Directory() {
 export default function Employees() {
   const { user } = useAuth();
   if (user.globalRole !== 'admin' && !user.canAssignWork) {
-    return <ErrorNote error="Only a boss can open this page." />;
+    return <ErrorNote error="Only an admin can open this page." />;
   }
   return <Directory />;
 }

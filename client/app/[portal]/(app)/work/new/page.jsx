@@ -3,6 +3,7 @@
 import { usePortalRouter } from '@/components/link';
 import { Field, Form, Loading, useLoad } from '@/components/shared';
 import { TermsFields, readTerms } from '@/components/work-forms';
+import { Card, CardContent } from '@/components/ui/card';
 import { api } from '@/lib/api';
 
 export default function AssignWork() {
@@ -26,19 +27,23 @@ export default function AssignWork() {
   return (
     <>
       <div>
-        <h1 className="text-2xl font-bold">Assign work</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Assign work</h1>
         <p className="text-muted-foreground">
           Set the finish date agreed in the meeting. The employee then signs.
         </p>
       </div>
-      <Form onSubmit={create} submitLabel="Send to employee" success="Work sent">
-        <Field
-          label="Who will do it?"
-          name="employeeId"
-          options={data.people.map((p) => [p.id, `${p.name} (${p.email})`])}
-        />
-        <TermsFields />
-      </Form>
+      <Card>
+        <CardContent>
+          <Form onSubmit={create} submitLabel="Send to employee" success="Work sent">
+            <Field
+              label="Who will do it?"
+              name="employeeId"
+              options={data.people.map((p) => [p.id, `${p.name} (${p.email})`])}
+            />
+            <TermsFields />
+          </Form>
+        </CardContent>
+      </Card>
     </>
   );
 }

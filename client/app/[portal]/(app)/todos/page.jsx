@@ -12,14 +12,14 @@ export default function ProjectTodos() {
   return (
     <>
       <div>
-        <h1 className="text-2xl font-bold">Project to-dos</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Project to-dos</h1>
         <p className="text-muted-foreground">
           Signatures, check-ins, reports and minutes waiting for you.
         </p>
       </div>
       {todos.length === 0 && (
         <p className="flex items-center gap-2 rounded-lg border p-4 text-sm">
-          <CircleCheck className="size-5 text-emerald-600" /> You are all caught up.
+          <CircleCheck className="size-5 text-brand-5" /> You are all caught up.
         </p>
       )}
       {todos.map((todo) => (

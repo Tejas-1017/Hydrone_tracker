@@ -20,7 +20,7 @@ function UserList() {
     <Card>
       <CardHeader>
         <CardTitle className="text-lg">Who can do what</CardTitle>
-        <CardDescription>A boss gives out work and manages projects.</CardDescription>
+        <CardDescription>An admin gives out work and manages projects.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {data.users.map((u) => (
@@ -43,7 +43,7 @@ function UserList() {
                   }, 'Saved')
                 }
               />
-              Boss: can assign work and create projects (everyone else is an employee)
+              Admin: can assign work and create projects (everyone else is an employee)
             </label>
           </div>
         ))}

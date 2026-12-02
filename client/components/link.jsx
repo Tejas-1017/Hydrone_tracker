@@ -5,7 +5,7 @@ import NextLink from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { portalOf, withPortal } from '@/lib/portal';
 
-/** Like next/link, but stays inside the boss or employee section. */
+/** Like next/link, but stays inside the admin or employee section. */
 export default function Link({ href, ...props }) {
   const portal = portalOf(usePathname());
   return <NextLink href={withPortal(portal, href)} {...props} />;

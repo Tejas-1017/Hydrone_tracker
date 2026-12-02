@@ -71,7 +71,10 @@ export function Checkins({ base, meeting, checkins, members, canSubmit, onChange
           {expected.map((m) => {
             const checkin = byUser.get(m.userId);
             return (
-              <div key={m.userId} className="rounded-lg border bg-white p-3 text-sm">
+              <div
+                key={m.userId}
+                className="rounded-2xl border border-line bg-surface-2 p-3 text-sm"
+              >
                 <p className="font-semibold">{m.name}</p>
                 {checkin ? (
                   <dl className="mt-1 space-y-1">
@@ -83,7 +86,7 @@ export function Checkins({ base, meeting, checkins, members, canSubmit, onChange
                     ))}
                   </dl>
                 ) : (
-                  <p className="text-amber-700">Not received</p>
+                  <p className="text-brand-6">Not received</p>
                 )}
               </div>
             );

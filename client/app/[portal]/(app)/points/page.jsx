@@ -44,7 +44,7 @@ export default function Points() {
   return (
     <>
       <div>
-        <h1 className="text-2xl font-bold">Appraisal points</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Appraisal points</h1>
         <p className="text-muted-foreground">
           {isBoss ? 'Points earned on work you gave out.' : 'Points you have earned.'}
         </p>
@@ -52,7 +52,7 @@ export default function Points() {
       <Card>
         <CardHeader>
           <CardTitle>How points work</CardTitle>
-          <CardDescription>Given only when the boss approves the work.</CardDescription>
+          <CardDescription>Given only when the admin approves the work.</CardDescription>
         </CardHeader>
         <CardContent>
           <ul className="list-disc space-y-1 pl-5 text-sm">

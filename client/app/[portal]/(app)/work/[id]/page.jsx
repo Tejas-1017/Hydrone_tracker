@@ -86,7 +86,7 @@ function SignedDocument({ work, url }) {
   const { agreements, activeVersion, employeeName } = work;
   const signed = agreements.at(-1);
   return (
-    <Card className={signed ? 'border-emerald-600' : ''}>
+    <Card className={signed ? 'border-brand-5/60' : ''}>
       <CardHeader>
         <CardTitle className="text-lg">Signed document</CardTitle>
         <CardDescription>
@@ -165,8 +165,10 @@ function NextActions({ work, post }) {
     return (
       <>
         {waiting.map((n) => (
-          <ActionCard key={n._id} title="Late notice from your boss">
-            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-900">{n.message}</p>
+          <ActionCard key={n._id} title="Late notice from your admin">
+            <p className="rounded-lg bg-hover ring-1 ring-brand-6/20 p-3 text-sm text-brand-6">
+              {n.message}
+            </p>
             <Form
               onSubmit={(body) => post(`notices/${n._id}/reply`, body)}
               submitLabel="I have seen this: send my reply"
@@ -187,14 +189,14 @@ function NextActions({ work, post }) {
           ) : (
             <ActionCard
               title="You cannot sign yet"
-              description="Ask your boss to set a new finish date."
+              description="Ask your admin to set a new finish date."
             />
           ))}
         {status === 'in_progress' && (
           <>
             <ActionCard
               title="Add a work update"
-              description="What have you done so far? Your boss sees it on the task sheet."
+              description="What have you done so far? Your admin sees it on the task sheet."
             >
               <Form
                 onSubmit={(body) => post('updates', body)}
@@ -229,7 +231,7 @@ function NextActions({ work, post }) {
     <>
       {status === 'submitted' && (
         <ActionCard title="Review the finished work">
-          <p className="rounded-lg bg-slate-50 p-3 text-sm">
+          <p className="rounded-lg bg-surface-2 p-3 text-sm">
             {work.events.findLast((e) => e.text.startsWith('submitted'))?.comment}
           </p>
           <Button onClick={() => post('review', { approve: true })}>
@@ -283,19 +285,21 @@ function Notices({ work }) {
       <CardContent className="space-y-3">
         {work.notices.map((n) => (
           <div key={n._id} className="space-y-2 rounded-lg border p-3 text-sm">
-            <p className="text-emerald-700">
+            <p className="text-brand-5">
               ✓ Sent by {work.bossName}, {formatDateTime(n.sentAt)}
             </p>
-            <p className="rounded bg-red-50 p-2 text-red-900">{n.message}</p>
+            <p className="rounded bg-hover ring-1 ring-brand-6/20 p-2 text-brand-6">
+              {n.message}
+            </p>
             {n.repliedAt ? (
-              <p className="rounded bg-slate-100 p-2">
+              <p className="rounded bg-surface-3 p-2">
                 <strong>
                   {work.employeeName} replied, {formatDateTime(n.repliedAt)}:
                 </strong>{' '}
                 {n.reply}
               </p>
             ) : (
-              <p className="text-amber-700">No reply yet.</p>
+              <p className="text-brand-6">No reply yet.</p>
             )}
           </div>
         ))}
@@ -335,7 +339,7 @@ function BossTools({ work, post }) {
             confirmLabel="Cancel work"
             onConfirm={() =>
               action.run(
-                () => post('cancel', { reason: 'Cancelled by the boss' }),
+                () => post('cancel', { reason: 'Cancelled by the admin' }),
                 'Cancelled',
               )
             }
@@ -378,12 +382,12 @@ export default function WorkRecord() {
 
   return (
     <>
-      <Link href="/" className="text-sm text-primary hover:underline">
+      <Link href="/" className="text-sm text-brand-5 hover:underline">
         ← All work
       </Link>
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold">{work.title}</h1>
+          <h1 className="text-3xl font-bold tracking-tight">{work.title}</h1>
           <Status {...workStatus(work)} />
         </div>
         <p className="text-sm text-muted-foreground">
@@ -393,15 +397,17 @@ export default function WorkRecord() {
           <Steps steps={STEPS} current={stepOf(work.status)} />
         )}
         <p
-          className={`rounded-lg p-3 text-sm font-semibold text-white ${
-            work.myRole === 'boss' ? 'bg-indigo-900' : 'bg-emerald-800'
+          className={`rounded-lg p-3 text-sm font-semibold text-foreground ${
+            work.myRole === 'boss'
+              ? 'bg-surface-3 ring-1 ring-ocean-cyan/30'
+              : 'bg-surface-2 ring-1 ring-line'
           }`}
         >
-          {work.myRole === 'boss' && 'BOSS VIEW: you gave out this work.'}
+          {work.myRole === 'boss' && 'ADMIN VIEW: you gave out this work.'}
           {work.myRole === 'employee' && 'EMPLOYEE VIEW: this work is yours to do.'}
-          {work.myRole === 'admin' && 'ADMIN VIEW: read only.'}
+          {work.myRole === 'admin' && 'READ-ONLY VIEW: you are watching this work.'}
         </p>
-        <p className="rounded-lg bg-blue-50 p-3 text-sm font-medium">
+        <p className="rounded-lg bg-brand-3/10 ring-1 ring-line p-3 text-sm font-medium">
           {next
             ? `Your turn: ${next}.`
             : ['completed', 'cancelled'].includes(work.status)
@@ -423,7 +429,7 @@ export default function WorkRecord() {
             <strong>Difficulty:</strong> {DIFFICULTY[work.difficulty]}
           </p>
           {work.points && (
-            <p className="rounded-lg bg-emerald-50 p-3 font-semibold text-emerald-900">
+            <p className="rounded-lg bg-brand-5/10 ring-1 ring-brand-5/20 p-3 font-semibold text-brand-5">
               {work.points.total} appraisal points (base {work.points.base}, adjustment{' '}
               {work.points.bonus > 0 && '+'}
               {work.points.bonus}, {POINT_RESULT[work.points.result].label.toLowerCase()})
@@ -458,7 +464,7 @@ export default function WorkRecord() {
                   <strong>{e.byName}</strong> {e.text}
                 </p>
                 {e.comment && (
-                  <p className="mt-1 rounded bg-slate-50 px-3 py-1.5">“{e.comment}”</p>
+                  <p className="mt-1 rounded bg-surface-2 px-3 py-1.5">“{e.comment}”</p>
                 )}
               </li>
             ))}
