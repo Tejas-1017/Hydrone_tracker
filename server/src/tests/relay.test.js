@@ -1,11 +1,10 @@
 const config = require('../config');
-const OutboxMessage = require('../models/OutboxMessage');
+const { eq, gt } = require('drizzle-orm');
+const { db, t } = require('../db');
 const whatsapp = require('../services/whatsapp');
-const User = require('../models/User');
-const RelayStatus = require('../models/RelayStatus');
 const { processOne } = require('../services/relay');
 const relayStatus = require('../services/relayStatus');
-const { useDb } = require('./helpers');
+const { useDb, one, rows, total, patch } = require('./helpers');
 
 useDb();
 const original = { ...config };
@@ -17,7 +16,7 @@ afterEach(() => {
 const queue = (to = '+919999999999', message = 'Hello') => whatsapp.send({ to, message });
 
 const person = (phone, extra) =>
-  User.create({
+  db.insert(t.users).values({
     name: 'Test Person',
     email: `${phone.slice(1)}@example.test`,
     passwordHash: 'unused',
@@ -37,7 +36,7 @@ describe('WhatsApp relay', () => {
     const direct = jest.spyOn(global, 'fetch');
     await queue();
     expect(direct).not.toHaveBeenCalled();
-    expect(await OutboxMessage.countDocuments({ status: 'pending' })).toBe(1);
+    expect(await total(t.outboxMessages, eq(t.outboxMessages.status, 'pending'))).toBe(1);
   });
 
   it('sends once, even with two relays, and then forgets the text', async () => {
@@ -46,7 +45,7 @@ describe('WhatsApp relay', () => {
     const results = await Promise.all([processOne(deliver), processOne(deliver)]);
     expect(deliver).toHaveBeenCalledTimes(1);
     expect(results.filter(Boolean)).toEqual([{ to: '...9999', status: 'sent' }]);
-    const saved = await OutboxMessage.findOne();
+    const saved = await one(t.outboxMessages);
     expect(saved).toMatchObject({ status: 'sent', message: null });
   });
 
@@ -74,7 +73,7 @@ describe('WhatsApp relay', () => {
       laptopOnline: true,
       whatsappReady: true,
     });
-    await RelayStatus.updateOne({}, { seenAt: new Date(Date.now() - 120_000) });
+    await patch(t.relayStatus, undefined, { seenAt: new Date(Date.now() - 120_000) });
     expect((await relayStatus.summary(numbers)).laptopOnline).toBe(false);
     expect((await relayStatus.summary(['+910000000000'])).recent).toEqual([]);
   });
@@ -85,23 +84,29 @@ describe('WhatsApp relay', () => {
     for (const expected of ['will retry', 'will retry', 'failed']) {
       expect((await processOne(deliver)).status).toBe(expected);
       expect(await processOne(deliver)).toBeNull(); // not due yet
-      await OutboxMessage.updateMany({}, { nextTryAt: new Date(0) });
+      await patch(t.outboxMessages, undefined, { nextTryAt: new Date(0) });
     }
     expect(deliver).toHaveBeenCalledTimes(3);
   });
 
   it('drops old messages and does not resend interrupted ones', async () => {
     await queue();
-    await OutboxMessage.updateMany({}, { createdAt: new Date(Date.now() - 7 * 3600e3) });
+    await patch(t.outboxMessages, undefined, {
+      createdAt: new Date(Date.now() - 7 * 3600e3),
+    });
     await queue();
-    await OutboxMessage.updateOne(
-      { createdAt: { $gt: new Date(Date.now() - 3600e3) } },
-      { status: 'sending', claimedAt: new Date(Date.now() - 10 * 60e3) },
+    await patch(
+      t.outboxMessages,
+      gt(t.outboxMessages.createdAt, new Date(Date.now() - 3600e3)),
+      {
+        status: 'sending',
+        claimedAt: new Date(Date.now() - 10 * 60e3),
+      },
     );
     const deliver = jest.fn();
     expect(await processOne(deliver)).toBeNull();
     expect(deliver).not.toHaveBeenCalled();
-    const states = (await OutboxMessage.find()).map((m) => m.status).sort();
+    const states = (await rows(t.outboxMessages)).map((m) => m.status).sort();
     expect(states).toEqual(['expired', 'failed']);
   });
 });

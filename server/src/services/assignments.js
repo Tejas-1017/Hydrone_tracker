@@ -4,8 +4,10 @@
 // history are only appended to.
 const { createHash } = require('node:crypto');
 const { z } = require('zod');
-const Assignment = require('../models/Assignment');
-const User = require('../models/User');
+const { randomUUID } = require('node:crypto');
+const { and, eq, sql } = require('drizzle-orm');
+const { db, t, first, withId } = require('../db');
+const users = require('./users');
 const { notify } = require('./notify');
 const { calculatePoints } = require('./points');
 const { HttpError } = require('./http');
@@ -28,7 +30,7 @@ const termsShape = {
 const schemas = {
   create: z.strictObject({
     ...termsShape,
-    employeeId: z.string().regex(/^[a-f\d]{24}$/i, 'Choose an employee'),
+    employeeId: z.uuid('Choose an employee'),
     timezone: z.string().refine(isTimeZone, 'Unknown time zone'),
   }),
   sign: z.strictObject({
@@ -84,22 +86,38 @@ function requireStatus(a, ...allowed) {
 
 const entry = (user, what, comment = '') => ({
   at: clock.now(),
-  by: user._id,
+  by: user.id,
   byName: user.name,
   text: what,
   comment,
 });
 
+// Appends one value to a jsonb list column.
+const append = (column, value) => sql`${column} || ${JSON.stringify([value])}::jsonb`;
+const APPENDABLE = {
+  agreements: t.assignments.agreements,
+  updates: t.assignments.updates,
+  notices: t.assignments.notices,
+};
+
 /** Applies a change only if nobody else changed the record in the meantime. */
 async function commit(a, set, user, what, comment, push = {}) {
-  const saved = await Assignment.findOneAndUpdate(
-    { _id: a._id, rev: a.rev },
-    {
-      $set: set,
-      $push: { events: entry(user, what, comment), ...push },
-      $inc: { rev: 1 },
-    },
-    { returnDocument: 'after', runValidators: true },
+  const pushes = {};
+  for (const [field, value] of Object.entries(push)) {
+    pushes[field] = append(APPENDABLE[field], value);
+  }
+  const saved = first(
+    await db
+      .update(t.assignments)
+      .set({
+        ...set,
+        ...pushes,
+        events: append(t.assignments.events, entry(user, what, comment)),
+        rev: sql`${t.assignments.rev} + 1`,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(t.assignments.id, a.id), eq(t.assignments.rev, a.rev)))
+      .returning(),
   );
   if (!saved)
     throw new HttpError(409, 'Someone else just changed this. Reload the page.');
@@ -113,19 +131,23 @@ function assertNotPast(date, timezone, label) {
 }
 
 async function create(boss, input) {
-  const employee = await User.findById(input.employeeId);
+  const employee = await users.findById(input.employeeId);
   if (!employee) throw new HttpError(404, 'Employee not found');
-  if (String(employee._id) === String(boss._id)) {
+  if (String(employee.id) === String(boss.id)) {
     throw new HttpError(400, 'You cannot assign work to yourself');
   }
   assertNotPast(input.neededBy, input.timezone, 'The finish date');
-  const saved = await Assignment.create({
-    ...input,
-    bossId: boss._id,
-    events: [entry(boss, `assigned this work to ${employee.name}`)],
-  });
+  const [row] = await db
+    .insert(t.assignments)
+    .values({
+      ...input,
+      bossId: boss.id,
+      events: [entry(boss, `assigned this work to ${employee.name}`)],
+    })
+    .returning();
+  const saved = withId(row);
   await notify(
-    employee._id,
+    employee.id,
     `New work: ${saved.title}`,
     `Finish by ${saved.neededBy}. Please read it and sign.`,
   );
@@ -207,7 +229,7 @@ function submit(a, user, { note }) {
 function review(a, boss, { approve, comment }) {
   requireStatus(a, 'submitted');
   const points = approve && {
-    ...calculatePoints(a.toObject()),
+    ...calculatePoints(a),
     awardedAt: clock.now(),
   };
   return commit(
@@ -271,7 +293,14 @@ async function lateNotice(a, boss, { message }) {
     throw new HttpError(409, 'This work is not late against a signed date');
   }
   const saved = await commit(a, {}, boss, 'sent a late notice', message, {
-    notices: { message, sentAt: clock.now(), dueDate: activeAgreement(a).dueDate },
+    notices: {
+      _id: randomUUID(),
+      message,
+      sentAt: clock.now(),
+      dueDate: activeAgreement(a).dueDate,
+      reply: null,
+      repliedAt: null,
+    },
   });
   await notify(a.employeeId, `Late notice: ${a.title}`, message);
   return saved;
@@ -283,12 +312,12 @@ async function replyToNotice(a, user, noticeId, { reply }) {
   if (a.notices[index].repliedAt) {
     throw new HttpError(409, 'You already replied to this notice');
   }
+  const notices = a.notices.map((n, i) =>
+    i === index ? { ...n, reply, repliedAt: clock.now() } : n,
+  );
   return commit(
     a,
-    {
-      [`notices.${index}.reply`]: reply,
-      [`notices.${index}.repliedAt`]: clock.now(),
-    },
+    { notices },
     user,
     'confirmed seeing the late notice and replied',
     reply,

@@ -1,10 +1,10 @@
 const request = require('supertest');
 const { createApp } = require('../app');
 const config = require('../config');
-const User = require('../models/User');
+const { t } = require('../db');
 const mailer = require('../services/mailer');
 const clock = require('../services/clock');
-const { useDb, makeUser } = require('./helpers');
+const { useDb, makeUser, byId } = require('./helpers');
 
 useDb();
 const app = createApp();
@@ -58,7 +58,7 @@ describe('employees', () => {
   it('lets only the employee set the password, once', async () => {
     const { boss, added, id } = await setup();
     const token = tokenIn(added.invitation.link);
-    const stored = JSON.stringify(await User.findById(id).lean());
+    const stored = JSON.stringify(await byId(t.users, id));
     expect(stored).not.toContain(token);
     const results = await Promise.all([accept(token), accept(token)]);
     expect(results.map((r) => r.status).sort()).toEqual([200, 400]);
@@ -112,14 +112,14 @@ describe('employees', () => {
   it('can remove someone who never signed in', async () => {
     const { boss, id } = await setup();
     await boss.agent.delete(`${API}/${id}`).expect(204);
-    expect(await User.findById(id)).toBeNull();
+    expect(await byId(t.users, id)).toBeNull();
   });
 
   it('in saved mode, makes only the very first account the boss', async () => {
     process.env.FIRST_USER_IS_BOSS = '1';
     const first = await makeUser(app, 'first');
     const second = await makeUser(app, 'second');
-    expect((await User.findById(first.id)).canAssignWork).toBe(true);
-    expect((await User.findById(second.id)).canAssignWork).toBe(false);
+    expect((await byId(t.users, first.id)).canAssignWork).toBe(true);
+    expect((await byId(t.users, second.id)).canAssignWork).toBe(false);
   });
 });

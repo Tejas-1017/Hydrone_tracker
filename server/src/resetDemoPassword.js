@@ -10,18 +10,25 @@ const DEMO_EMAILS = ['boss@demo.test', 'member@demo.test', 'admin@demo.test'];
 process.env.JWT_SECRET ||= 'unused-by-this-script-'.repeat(2);
 
 const bcrypt = require('bcryptjs');
-const User = require('./models/User');
+const { inArray, sql } = require('drizzle-orm');
+const { db, t } = require('./db');
 const { connectDb, disconnectDb } = require('./db');
 
 /** Returns how many sample accounts were changed. */
 async function resetDemoPasswords(password) {
   const passwordHash = await bcrypt.hash(password, 12);
-  const result = await User.updateMany(
-    { email: { $in: DEMO_EMAILS } },
-    // Also signs out anyone using the old password.
-    { passwordHash, mustChangePassword: false, $inc: { sessionVersion: 1 } },
-  );
-  return result.modifiedCount;
+  const changed = await db
+    .update(t.users)
+    .set({
+      passwordHash,
+      mustChangePassword: false,
+      // Also signs out anyone using the old password.
+      sessionVersion: sql`${t.users.sessionVersion} + 1`,
+      updatedAt: new Date(),
+    })
+    .where(inArray(t.users.email, DEMO_EMAILS))
+    .returning({ id: t.users.id });
+  return changed.length;
 }
 
 function ask(question, { hidden = false } = {}) {
@@ -43,11 +50,14 @@ function ask(question, { hidden = false } = {}) {
 }
 
 async function main() {
-  const host = process.env.DB_HOST;
-  if (!host) throw new Error('Set DB_HOST to your database server address.');
-  const user =
-    (await ask('Database username (press Enter for tracker_demo): ')) || 'tracker_demo';
-  const secret = await ask(`DATABASE password of ${user} (hidden): `, { hidden: true });
+  // The database address (with its password) comes from DATABASE_URL in
+  // server/.env or the terminal, so it is never typed into this prompt.
+  require('dotenv').config({
+    path: require('node:path').join(__dirname, '..', '.env'),
+    quiet: true,
+  });
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error('Set DATABASE_URL in server/.env first.');
   const password = await ask('NEW demo password, 12+ characters (hidden): ', {
     hidden: true,
   });
@@ -59,12 +69,11 @@ async function main() {
     throw new Error('The two demo passwords are different. Nothing was changed.');
   }
   console.log('Connecting...');
-  await connectDb(
-    `mongodb+srv://${encodeURIComponent(user)}:${encodeURIComponent(secret)}@${host}/project-tracker?retryWrites=true&w=majority`,
-  );
+  await connectDb(url);
   const changed = await resetDemoPasswords(password);
   if (!changed) throw new Error('No sample accounts were found. Nothing was changed.');
-  console.log(`\nDone: new password set for ${changed} sample accounts.`);
+  console.log(`
+Done: new password set for ${changed} sample accounts.`);
   console.log('  Boss:     https://hydrone-tracker.vercel.app/boss      boss@demo.test');
   console.log(
     '  Employee: https://hydrone-tracker.vercel.app/employee  member@demo.test',
@@ -76,7 +85,7 @@ if (require.main === module) {
     .catch((err) => {
       console.error(
         /auth/i.test(err.message)
-          ? 'The database username or password is wrong.'
+          ? 'The database password in DATABASE_URL is wrong.'
           : err.message,
       );
       process.exitCode = 1;

@@ -1,11 +1,10 @@
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const request = require('supertest');
-const { Types } = require('mongoose');
+const { db, t } = require('../db');
 const { createApp } = require('../app');
 const auth = require('../middleware/auth');
 const { errorHandler } = require('../services/http');
-const ProjectMember = require('../models/ProjectMember');
 const { useDb, makeUser } = require('./helpers');
 
 useDb();
@@ -90,12 +89,20 @@ describe('middleware', () => {
   });
 
   it('requireProjectRole: outsider, wrong role, correct role, admin view', async () => {
-    const projectId = new Types.ObjectId();
     const lead = await makeUser(app, 'lead');
     const member = await makeUser(app, 'member');
     const outsider = await makeUser(app, 'outsider');
     const admin = await makeUser(app, 'root', { globalRole: 'admin' });
-    await ProjectMember.create([
+    const [{ id: projectId }] = await db
+      .insert(t.projects)
+      .values({
+        title: 'T',
+        description: 'D',
+        deadline: '2099-01-01',
+        createdBy: lead.id,
+      })
+      .returning({ id: t.projects.id });
+    await db.insert(t.projectMembers).values([
       { projectId, userId: lead.id, projectRole: 'lead' },
       { projectId, userId: member.id, projectRole: 'member' },
     ]);

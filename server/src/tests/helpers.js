@@ -1,28 +1,31 @@
 const request = require('supertest');
-const mongoose = require('mongoose');
-const { MongoMemoryServer } = require('mongodb-memory-server');
-const { connectDb, disconnectDb } = require('../db');
-const User = require('../models/User');
+const { getTableName, eq, sql, count } = require('drizzle-orm');
+const { connectDb, disconnectDb, db, t, withIds } = require('../db');
 const clock = require('../services/clock');
 
+const TABLES = Object.values(t).map((table) => `"${getTableName(table)}"`);
+
+/** An in-process Postgres per test file; emptied after every test. */
 function useDb() {
-  let mongo;
   beforeAll(async () => {
-    mongo = await MongoMemoryServer.create();
-    await connectDb(mongo.getUri());
-    // Unique indexes must exist before tests rely on them.
-    await Promise.all(Object.values(mongoose.models).map((m) => m.init()));
-  }, 300000);
+    await connectDb('pglite:memory');
+  }, 120000);
   afterEach(async () => {
     clock.reset();
-    const all = Object.values(mongoose.connection.collections);
-    await Promise.all(all.map((c) => c.deleteMany({})));
+    await db.execute(sql.raw(`truncate table ${TABLES.join(', ')} cascade`));
   });
   afterAll(async () => {
     await disconnectDb();
-    await mongo?.stop();
   });
 }
+
+/** Small readers for tests that look at the database directly. */
+const rows = async (table, where) => withIds(await db.select().from(table).where(where));
+const one = async (table, where) => (await rows(table, where))[0] ?? null;
+const total = async (table, where) =>
+  (await db.select({ n: count() }).from(table).where(where))[0].n;
+const byId = (table, id) => one(table, eq(table.id, id));
+const patch = (table, where, values) => db.update(table).set(values).where(where);
 
 /** Registers a user and returns a cookie-keeping agent for them. */
 async function makeUser(app, name, extra = {}) {
@@ -33,7 +36,7 @@ async function makeUser(app, name, extra = {}) {
     .send({ name, email, password: 'password123' });
   if (res.status !== 201) throw new Error(JSON.stringify(res.body));
   const id = res.body.user.id;
-  if (Object.keys(extra).length) await User.updateOne({ _id: id }, extra);
+  if (Object.keys(extra).length) await patch(t.users, eq(t.users.id, id), extra);
   return { agent, id, email, name };
 }
 
@@ -85,4 +88,4 @@ async function makeProject(app, overrides = {}) {
   };
 }
 
-module.exports = { useDb, makeUser, makeProject };
+module.exports = { useDb, makeUser, makeProject, rows, one, total, byId, patch };

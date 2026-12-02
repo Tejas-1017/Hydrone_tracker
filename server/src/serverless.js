@@ -10,7 +10,7 @@ let connecting;
 
 async function handler(req, res) {
   try {
-    connecting ??= connectDb(config.MONGODB_URI).catch((err) => {
+    connecting ??= connectDb(config.DATABASE_URL).catch((err) => {
       connecting = null; // try again on the next request
       throw err;
     });

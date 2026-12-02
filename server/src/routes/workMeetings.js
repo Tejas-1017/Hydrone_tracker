@@ -1,6 +1,7 @@
 const { Router } = require('express');
-const WorkMeeting = require('../models/WorkMeeting');
-const User = require('../models/User');
+const { desc, eq, or, sql } = require('drizzle-orm');
+const { db, t, first, withIds } = require('../db');
+const users = require('../services/users');
 const { requireAuth } = require('../middleware/auth');
 const { HttpError, parse, objectId } = require('../services/http');
 const service = require('../services/workMeetings');
@@ -22,13 +23,15 @@ function requireBoss(req, res, next) {
 /** Only the person who scheduled it may change or cancel a meeting. */
 async function requireOrganiser(req, res, next) {
   const { id } = req.params;
-  const meeting = objectId.safeParse(id).success && (await WorkMeeting.findById(id));
+  const meeting =
+    objectId.safeParse(id).success &&
+    first(await db.select().from(t.workMeetings).where(eq(t.workMeetings.id, id)));
   const invited =
     meeting &&
-    (same(meeting.organiserId, req.user._id) ||
-      meeting.attendeeIds.some((a) => same(a, req.user._id)));
+    (same(meeting.organiserId, req.user.id) ||
+      meeting.attendeeIds.some((a) => same(a, req.user.id)));
   if (!invited) throw new HttpError(404, 'Meeting not found');
-  if (!same(meeting.organiserId, req.user._id)) {
+  if (!same(meeting.organiserId, req.user.id)) {
     throw new HttpError(403, 'Only the organiser can do this');
   }
   next();
@@ -36,18 +39,18 @@ async function requireOrganiser(req, res, next) {
 
 async function present(meetings, viewer) {
   const ids = meetings.flatMap((m) => [m.organiserId, ...m.attendeeIds]);
-  const users = await User.find({ _id: { $in: ids } });
-  const names = new Map(users.map((u) => [String(u._id), u.name]));
+  const names = await users.namesOf(ids);
   // Still "next" for an hour after it starts, so late joiners find the link.
   const from = new Date(clock.now().getTime() - 3600 * 1000);
   return meetings.map((m) => ({
-    ...m.toObject(),
+    ...m,
+    _id: m.id,
     organiserName: names.get(String(m.organiserId)),
     attendees: m.attendeeIds.map((id) => ({
       id: String(id),
       name: names.get(String(id)),
     })),
-    mine: same(m.organiserId, viewer._id),
+    mine: same(m.organiserId, viewer.id),
     nextAt: service.nextOccurrence(m, from),
   }));
 }
@@ -55,11 +58,19 @@ async function present(meetings, viewer) {
 router.get('/options', (req, res) => res.json({ zoomEnabled: zoom.isConfigured() }));
 
 router.get('/', async (req, res) => {
-  const meetings = await WorkMeeting.find({
-    $or: [{ organiserId: req.user._id }, { attendeeIds: req.user._id }],
-  })
-    .sort({ createdAt: -1 })
-    .limit(200);
+  const meetings = withIds(
+    await db
+      .select()
+      .from(t.workMeetings)
+      .where(
+        or(
+          eq(t.workMeetings.organiserId, req.user.id),
+          sql`${req.user.id}::uuid = any(${t.workMeetings.attendeeIds})`,
+        ),
+      )
+      .orderBy(desc(t.workMeetings.createdAt))
+      .limit(200),
+  );
   const list = await present(meetings, req.user);
   list.sort((a, b) => (a.nextAt ?? Infinity) - (b.nextAt ?? Infinity));
   res.json({ meetings: list });

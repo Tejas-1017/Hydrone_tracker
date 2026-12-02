@@ -1,6 +1,6 @@
 const { z } = require('zod');
-const WorkMeeting = require('../models/WorkMeeting');
-const User = require('../models/User');
+const { and, count, eq, inArray } = require('drizzle-orm');
+const { db, t, first, withId, withIds } = require('../db');
 const { notify } = require('./notify');
 const zoom = require('./zoom');
 const { HttpError } = require('./http');
@@ -23,10 +23,7 @@ const meetingFields = z.strictObject({
   timezone: z.string().refine(isTimeZone, 'Unknown time zone'),
   repeat: z.enum(['none', 'weekly']),
   until: z.iso.date().nullable().default(null),
-  attendeeIds: z
-    .array(z.string().regex(/^[a-f\d]{24}$/i))
-    .min(1, 'Choose at least one person')
-    .max(100),
+  attendeeIds: z.array(z.uuid()).min(1, 'Choose at least one person').max(100),
 });
 const meetingSchema = meetingFields.refine((m) => m.createZoom || m.link, {
   path: ['link'],
@@ -63,8 +60,12 @@ async function tellEveryone(meeting, subject, text) {
 }
 
 async function checkInput(input) {
-  const found = await User.countDocuments({ _id: { $in: input.attendeeIds } });
-  if (found !== new Set(input.attendeeIds).size) {
+  const wanted = [...new Set(input.attendeeIds)];
+  const [{ found }] = await db
+    .select({ found: count() })
+    .from(t.users)
+    .where(inArray(t.users.id, wanted));
+  if (found !== wanted.length) {
     throw new HttpError(404, 'One of those people was not found');
   }
   const startsAt = new Date(input.startsAt);
@@ -94,14 +95,18 @@ async function create(organiser, input) {
   }
   let meeting;
   try {
-    meeting = await WorkMeeting.create({
-      ...details,
-      ...(zoomMeeting && {
-        link: zoomMeeting.joinUrl,
-        zoomMeetingId: zoomMeeting.id,
-      }),
-      organiserId: organiser._id,
-    });
+    const [row] = await db
+      .insert(t.workMeetings)
+      .values({
+        ...details,
+        ...(zoomMeeting && {
+          link: zoomMeeting.joinUrl,
+          zoomMeetingId: String(zoomMeeting.id),
+        }),
+        organiserId: organiser.id,
+      })
+      .returning();
+    meeting = withId(row);
   } catch (err) {
     if (zoomMeeting) await zoom.deleteMeeting(zoomMeeting.id).catch(() => {});
     throw err;
@@ -116,7 +121,12 @@ async function create(organiser, input) {
 
 async function update(id, input) {
   const { createZoom, ...details } = await checkInput(input);
-  const current = await WorkMeeting.findOne({ _id: id, status: 'active' });
+  const current = first(
+    await db
+      .select()
+      .from(t.workMeetings)
+      .where(and(eq(t.workMeetings.id, id), eq(t.workMeetings.status, 'active'))),
+  );
   if (!current) throw new HttpError(409, 'This meeting is cancelled');
   if (current.zoomMeetingId) {
     // Zoom first: if it refuses, nothing here changes.
@@ -125,10 +135,12 @@ async function update(id, input) {
   } else if (createZoom) {
     throw new HttpError(400, 'Schedule a new meeting to create it in Zoom');
   }
-  const meeting = await WorkMeeting.findOneAndUpdate(
-    { _id: id, status: 'active' },
-    details,
-    { returnDocument: 'after', runValidators: true },
+  const meeting = first(
+    await db
+      .update(t.workMeetings)
+      .set({ ...details, updatedAt: new Date() })
+      .where(and(eq(t.workMeetings.id, id), eq(t.workMeetings.status, 'active')))
+      .returning(),
   );
   if (!meeting) throw new HttpError(409, 'This meeting is cancelled');
   await tellEveryone(
@@ -140,10 +152,12 @@ async function update(id, input) {
 }
 
 async function cancel(id) {
-  const meeting = await WorkMeeting.findOneAndUpdate(
-    { _id: id, status: 'active' },
-    { status: 'cancelled' },
-    { returnDocument: 'after' },
+  const meeting = first(
+    await db
+      .update(t.workMeetings)
+      .set({ status: 'cancelled', updatedAt: new Date() })
+      .where(and(eq(t.workMeetings.id, id), eq(t.workMeetings.status, 'active')))
+      .returning(),
   );
   if (!meeting) throw new HttpError(409, 'This meeting is already cancelled');
   if (meeting.zoomMeetingId) {
@@ -166,7 +180,10 @@ async function cancel(id) {
 async function remindDueMeetings() {
   const now = clock.now();
   let sent = 0;
-  for (const meeting of await WorkMeeting.find({ status: 'active' })) {
+  const active = withIds(
+    await db.select().from(t.workMeetings).where(eq(t.workMeetings.status, 'active')),
+  );
+  for (const meeting of active) {
     const when = nextOccurrence(meeting, now);
     if (!when) continue;
     const away = when - now;
@@ -178,7 +195,7 @@ async function remindDueMeetings() {
         id,
         `Reminder: ${meeting.title} is ${lead}`,
         describe(meeting, when),
-        { onceKey: `meet:${meeting._id}:${when.toISOString()}:${kind}` },
+        { onceKey: `meet:${meeting.id}:${when.toISOString()}:${kind}` },
       );
     }
   }

@@ -19,7 +19,7 @@ const { processOne } = require('./services/relay');
 const { beat } = require('./services/relayStatus');
 const saved = require('./services/relaySecret');
 const { syncRecords } = require('./services/recordsFolder');
-const mongoose = require('mongoose');
+const { db } = require('./db');
 
 const PAUSE_MS = 5000; // also keeps the sending rate low
 const RETRY_CONNECT_MS = 10_000;
@@ -27,15 +27,17 @@ const FIRST_TRIES = 12;
 const FILES_EVERY_MS = 60_000;
 const RECORDS_DIR =
   process.env.RECORDS_DIR || path.join(os.homedir(), 'Desktop', 'Hydrone_records');
-// The storage limit of a free Atlas cluster.
-const FREE_LIMIT_MB = 512;
+// The storage limit of a free Supabase project.
+const FREE_LIMIT_MB = 500;
 
 async function printSize() {
-  const stats = await mongoose.connection.db.stats();
+  const { rows } = await db.execute(
+    'select pg_database_size(current_database()) as bytes',
+  );
   const mb = (bytes) => (bytes / 1024 / 1024).toFixed(2);
   const line =
-    `Online database size: data ${mb(stats.dataSize)} MB, indexes ${mb(stats.indexSize)} MB, ` +
-    `${stats.objects} records. (This app's database only; a free cluster allows ${FREE_LIMIT_MB} MB in total.)`;
+    `Online database size: ${mb(Number(rows[0].bytes))} MB. ` +
+    `(A free Supabase project allows ${FREE_LIMIT_MB} MB.)`;
   console.log(line);
   fs.mkdirSync(RECORDS_DIR, { recursive: true });
   fs.writeFileSync(
@@ -65,20 +67,15 @@ function ask(question, { hidden = false } = {}) {
 }
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const connect = ({ host, user, secret }) =>
-  connectDb(
-    `mongodb+srv://${encodeURIComponent(user)}:${encodeURIComponent(secret)}@${host}/project-tracker?retryWrites=true&w=majority`,
-  );
-const wrongLogin = (err) => /auth/i.test(err.message);
+const connect = ({ url }) => connectDb(url);
+const wrongLogin = (err) => /password|authentication/i.test(err.message);
 
 async function askLogin() {
-  console.log('First time only: the login of your ONLINE database.');
-  const host =
-    process.env.DB_HOST || (await ask('Database address (like name.abc.mongodb.net): '));
-  const user =
-    (await ask('Database username (press Enter for tracker_demo): ')) || 'tracker_demo';
-  const secret = await ask(`DATABASE password of ${user} (hidden): `, { hidden: true });
-  return { host, user, secret };
+  console.log('First time only: the address of your ONLINE database (Supabase).');
+  console.log('Supabase > Connect > Session pooler. It starts with postgresql://');
+  const fromEnv = process.env.DATABASE_URL;
+  const url = fromEnv || (await ask('Database address (hidden): ', { hidden: true }));
+  return { url };
 }
 
 /** Connects with the saved login, asking only when there is none. */
@@ -103,7 +100,7 @@ async function signIn() {
       // it takes; a newly typed one stops, in case the address is wrong.
       if (!remembered && attempt >= FIRST_TRIES) {
         throw new Error(
-          `Still cannot reach the database (${err.message}). Try another network, such as a phone hotspot, and check that the cluster is not paused.`,
+          `Still cannot reach the database (${err.message}). Try another network, such as a phone hotspot, and check that the Supabase project is not paused.`,
         );
       }
       console.log(`Connection dropped (${err.message}). Trying again in 10 seconds...`);

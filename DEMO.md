@@ -7,9 +7,10 @@ npm install     # first time only
 npm run demo    # then open http://localhost:5173
 ```
 
-No MongoDB, `.env`, API key or email account is needed. The data is temporary:
+No database, `.env`, API key or email account is needed. The data is temporary:
 stop with Ctrl+C and run it again for a fresh start. The first run may download
-MongoDB (several hundred MB). Ports 4000 and 5173 must be free.
+Nothing extra is downloaded (the database runs inside the app). Ports 4000 and 5173
+must be free.
 
 **The report text in the demo is not AI.** A fixed template
 (`offline-demo-template`) fills it in so you can try the workflow.
@@ -161,7 +162,7 @@ Other choices made while building:
       the offline template have been tried. Schema checks cannot prove the text
       is true, so the lead's review matters.
 - [ ] Set up real SMTP and send test reminders. No real email has been sent.
-- [ ] Use a persistent MongoDB (Atlas or local) with backups.
+- [ ] Use a persistent PostgreSQL database (Supabase) with backups.
 - [ ] Run the API and the Next.js app (`npm run build -w client`, then
       `npm run start -w client`) behind HTTPS. Set `API_URL` when building the
       client, `NODE_ENV=production` and `CLIENT_ORIGIN` for the API, and Express

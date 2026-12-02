@@ -16,7 +16,8 @@ function parse(schema, data) {
   return result.data;
 }
 
-const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id');
+// Ids are uuids. (The name is kept from the MongoDB days.)
+const objectId = z.uuid('Invalid id');
 
 // Express 5 forwards rejected promises here.
 // eslint-disable-next-line no-unused-vars

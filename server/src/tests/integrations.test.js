@@ -1,11 +1,11 @@
 // Zoom and OpenWA are mocked: no request leaves the machine.
 const { createApp } = require('../app');
 const config = require('../config');
-const WorkMeeting = require('../models/WorkMeeting');
+const { t } = require('../db');
 const zoom = require('../services/zoom');
 const whatsapp = require('../services/whatsapp');
 const clock = require('../services/clock');
-const { useDb, makeUser } = require('./helpers');
+const { useDb, makeUser, one, total } = require('./helpers');
 
 useDb();
 const app = createApp();
@@ -109,7 +109,7 @@ describe('Zoom', () => {
     const [url, options] = fetchMock.mock.calls[1];
     expect(url).toBe('https://api.zoom.us/v2/users/me/meetings');
     expect(JSON.parse(options.body)).toEqual({ topic: 'Weekly sync', type: 3 });
-    const stored = JSON.stringify(await WorkMeeting.findOne().lean());
+    const stored = JSON.stringify(await one(t.workMeetings));
     expect(stored).not.toContain('host-only');
     await boss.agent.post(`/api/meetings/${res.body.meeting._id}/cancel`).expect(200);
     expect(fetchMock.mock.calls.at(-1)[1].method).toBe('DELETE');
@@ -121,6 +121,6 @@ describe('Zoom', () => {
     mockZoom(401);
     jest.spyOn(console, 'error').mockImplementation(() => {});
     await boss.agent.post('/api/meetings').send(body).expect(502);
-    expect(await WorkMeeting.countDocuments()).toBe(0);
+    expect(await total(t.workMeetings)).toBe(0);
   });
 });

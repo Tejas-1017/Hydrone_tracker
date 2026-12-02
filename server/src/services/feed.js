@@ -1,13 +1,8 @@
 // A project's timeline: chat messages plus what happened, built from the
 // records themselves so there is no second copy to keep in step.
-const Message = require('../models/Message');
-const Meeting = require('../models/Meeting');
-const AuditLog = require('../models/AuditLog');
-const WeeklyCheckin = require('../models/WeeklyCheckin');
-const ActionItem = require('../models/ActionItem');
-const MeetingReport = require('../models/MeetingReport');
-const MeetingMinutes = require('../models/MeetingMinutes');
-const User = require('../models/User');
+const { and, desc, eq, inArray } = require('drizzle-orm');
+const { db, t, withIds } = require('../db');
+const users = require('./users');
 
 const LIMIT = 150;
 
@@ -20,23 +15,54 @@ const AUDIT_TEXT = {
 
 /** `isLead` decides whether draft reports are mentioned at all. */
 async function buildFeed(projectId, { isLead }) {
-  const latest = (query, field) =>
-    query
-      .sort({ [field]: -1 })
+  const latest = (table, column) =>
+    db
+      .select()
+      .from(table)
+      .where(eq(table.projectId, projectId))
+      .orderBy(desc(column))
       .limit(LIMIT)
-      .lean();
+      .then(withIds);
   const [messages, audit, checkins, tasks, reports, minutes, meetings] =
     await Promise.all([
-      latest(Message.find({ projectId }), 'at'),
-      latest(AuditLog.find({ projectId, action: Object.keys(AUDIT_TEXT) }), 'at'),
-      latest(WeeklyCheckin.find({ projectId }), 'submittedAt'),
-      latest(ActionItem.find({ projectId }), 'updatedAt'),
-      MeetingReport.find({
-        projectId,
-        status: isLead ? ['draft', 'published'] : 'published',
-      }).lean(),
-      MeetingMinutes.find({ projectId }).lean(),
-      Meeting.find({ projectId }).lean(),
+      latest(t.messages, t.messages.at),
+      db
+        .select()
+        .from(t.auditLogs)
+        .where(
+          and(
+            eq(t.auditLogs.projectId, projectId),
+            inArray(t.auditLogs.action, Object.keys(AUDIT_TEXT)),
+          ),
+        )
+        .orderBy(desc(t.auditLogs.at))
+        .limit(LIMIT)
+        .then(withIds),
+      latest(t.weeklyCheckins, t.weeklyCheckins.submittedAt),
+      latest(t.actionItems, t.actionItems.updatedAt),
+      db
+        .select()
+        .from(t.meetingReports)
+        .where(
+          and(
+            eq(t.meetingReports.projectId, projectId),
+            inArray(
+              t.meetingReports.status,
+              isLead ? ['draft', 'published'] : ['published'],
+            ),
+          ),
+        )
+        .then(withIds),
+      db
+        .select()
+        .from(t.meetingMinutes)
+        .where(eq(t.meetingMinutes.projectId, projectId))
+        .then(withIds),
+      db
+        .select()
+        .from(t.meetings)
+        .where(eq(t.meetings.projectId, projectId))
+        .then(withIds),
     ]);
   const weeks = new Map(meetings.map((m) => [String(m._id), m.weekNumber]));
   const week = (id) => weeks.get(String(id));
@@ -106,10 +132,7 @@ async function buildFeed(projectId, { isLead }) {
   }
 
   const newest = items.sort((a, b) => new Date(a.at) - new Date(b.at)).slice(-LIMIT);
-  const users = await User.find({
-    _id: newest.flatMap((i) => [i.actorId, i.assigneeId]).filter(Boolean),
-  }).lean();
-  const names = new Map(users.map((u) => [String(u._id), u.name]));
+  const names = await users.namesOf(newest.flatMap((i) => [i.actorId, i.assigneeId]));
   return newest.map(({ actorId, assigneeId, ...item }) => ({
     ...item,
     actor: actorId ? { id: String(actorId), name: names.get(String(actorId)) } : null,

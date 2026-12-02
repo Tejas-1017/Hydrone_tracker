@@ -1,7 +1,6 @@
 const { z } = require('zod');
-const Meeting = require('../models/Meeting');
-const ActionItem = require('../models/ActionItem');
-const MeetingMinutes = require('../models/MeetingMinutes');
+const { and, eq, inArray, isNull, lte, sql } = require('drizzle-orm');
+const { db, t, withId } = require('../db');
 const actions = require('./actions');
 const audit = require('./audit');
 const { HttpError } = require('./http');
@@ -27,70 +26,87 @@ async function submitMinutes(meeting, user, input) {
     await actions.assertAssignable(projectId, item.assigneeId);
   }
   const submittedAt = clock.now();
-  // One atomic claim: only one submission can win, and the missed-meeting
-  // sweep no longer matches this meeting.
-  const claimed = await Meeting.findOneAndUpdate(
-    {
-      _id: meeting._id,
-      status: { $in: ['scheduled', 'missed'] },
-      minutesSubmittedAt: null,
-      scheduledAt: { $lte: submittedAt },
-    },
-    { status: 'completed', minutesSubmittedAt: submittedAt },
-  );
-  if (!claimed) {
-    throw new HttpError(
-      409,
-      meeting.scheduledAt > submittedAt
-        ? 'Minutes open once the meeting has started'
-        : 'Minutes were already submitted or the meeting is not open',
-    );
-  }
-  let minutes;
-  try {
-    minutes = await MeetingMinutes.create({
-      projectId,
-      meetingId: meeting._id,
-      content: input.content,
-      decisions: input.decisions,
-      writtenBy: user._id,
-      submittedAt,
-    });
-  } catch (err) {
-    await Meeting.updateOne(
-      { _id: meeting._id },
-      { status: claimed.status, minutesSubmittedAt: null },
-    );
-    throw err;
-  }
   const next = await actions.nextMeeting(projectId, meeting.scheduledAt);
-  const created = await ActionItem.insertMany(
-    input.actionItems.map((item, i) => ({
-      ...item,
-      projectId,
-      meetingId: next?._id ?? null,
-      meetingIds: next ? [next._id] : [],
-      sourceKey: `minutes:${meeting._id}:${i}`,
-      createdBy: user._id,
-      assignedAt: submittedAt,
-    })),
-  );
-  minutes.actionItems = created.map((item) => item._id);
-  await minutes.save();
+  // One transaction: only one submission can win the claim on the meeting, and
+  // if anything after it fails, the claim is undone with it.
+  const minutes = await db.transaction(async (tx) => {
+    const claimed = await tx
+      .update(t.meetings)
+      .set({
+        status: 'completed',
+        minutesSubmittedAt: submittedAt,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(t.meetings.id, meeting.id),
+          inArray(t.meetings.status, ['scheduled', 'missed']),
+          isNull(t.meetings.minutesSubmittedAt),
+          lte(t.meetings.scheduledAt, submittedAt),
+        ),
+      )
+      .returning({ id: t.meetings.id });
+    if (!claimed.length) {
+      throw new HttpError(
+        409,
+        meeting.scheduledAt > submittedAt
+          ? 'Minutes open once the meeting has started'
+          : 'Minutes were already submitted or the meeting is not open',
+      );
+    }
+    const [row] = await tx
+      .insert(t.meetingMinutes)
+      .values({
+        projectId,
+        meetingId: meeting.id,
+        content: input.content,
+        decisions: input.decisions,
+        writtenBy: user.id,
+        submittedAt,
+      })
+      .returning();
+    if (!input.actionItems.length) return row;
+    const created = await tx
+      .insert(t.actionItems)
+      .values(
+        input.actionItems.map((item, i) => ({
+          ...item,
+          projectId,
+          meetingId: next?.id ?? null,
+          meetingIds: next ? [next.id] : [],
+          sourceKey: `minutes:${meeting.id}:${i}`,
+          createdBy: user.id,
+          assignedAt: submittedAt,
+        })),
+      )
+      .returning({ id: t.actionItems.id });
+    const [linked] = await tx
+      .update(t.meetingMinutes)
+      .set({ actionItems: created.map((c) => c.id) })
+      .where(eq(t.meetingMinutes.id, row.id))
+      .returning();
+    return linked;
+  });
   await actions.carryOver(projectId);
-  await audit.record(user._id, 'minutes.lock', projectId, minutes._id);
-  return minutes;
+  await audit.record(user.id, 'minutes.lock', projectId, minutes.id);
+  return withId(minutes);
 }
 
 async function addAddendum(meeting, user, text) {
-  const minutes = await MeetingMinutes.findOneAndUpdate(
-    { meetingId: meeting._id, locked: true },
-    { $push: { addenda: { text, writtenBy: user._id, at: clock.now() } } },
-    { returnDocument: 'after' },
-  );
+  const entry = { text, writtenBy: user.id, at: clock.now() };
+  const [minutes] = await db
+    .update(t.meetingMinutes)
+    .set({
+      addenda: sql`${t.meetingMinutes.addenda} || ${JSON.stringify([entry])}::jsonb`,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(eq(t.meetingMinutes.meetingId, meeting.id), eq(t.meetingMinutes.locked, true)),
+    )
+    .returning();
   if (!minutes) throw new HttpError(404, 'No minutes to add to');
-  await audit.record(user._id, 'minutes.addendum', meeting.projectId, minutes._id);
-  return minutes;
+  await audit.record(user.id, 'minutes.addendum', meeting.projectId, minutes.id);
+  return withId(minutes);
 }
 
 module.exports = {

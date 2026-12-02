@@ -2,7 +2,7 @@
 // (https://github.com/rmyndharis/OpenWA), a self-hosted, UNOFFICIAL gateway.
 // To use another provider, change `request`.
 const config = require('../config');
-const OutboxMessage = require('../models/OutboxMessage');
+const { db, t } = require('../db');
 
 // "relay" (online hosting): queue the message; a relay next to OpenWA sends it.
 const isRelay = () => config.WHATSAPP_MODE === 'relay';
@@ -38,7 +38,12 @@ function request({ to, message }) {
 async function send(message) {
   if (isRelay()) {
     const now = new Date();
-    await OutboxMessage.create({ ...message, createdAt: now, nextTryAt: now });
+    await db.insert(t.outboxMessages).values({
+      to: message.to,
+      message: message.message,
+      createdAt: now,
+      nextTryAt: now,
+    });
     return;
   }
   await deliver(message);

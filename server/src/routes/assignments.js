@@ -1,8 +1,9 @@
 const { Router } = require('express');
 const { z } = require('zod');
 const { scoreboard } = require('../services/points');
-const Assignment = require('../models/Assignment');
-const User = require('../models/User');
+const { and, asc, desc, eq, ne, or, sql } = require('drizzle-orm');
+const { db, t, first, withIds } = require('../db');
+const users = require('../services/users');
 const { requireAuth } = require('../middleware/auth');
 const { HttpError, parse, objectId } = require('../services/http');
 const service = require('../services/assignments');
@@ -28,9 +29,11 @@ const load =
   (who = 'reader') =>
   async (req, res, next) => {
     const { id } = req.params;
-    const a = objectId.safeParse(id).success && (await Assignment.findById(id));
-    const boss = a && same(a.bossId, req.user._id);
-    const employee = a && same(a.employeeId, req.user._id);
+    const a =
+      objectId.safeParse(id).success &&
+      first(await db.select().from(t.assignments).where(eq(t.assignments.id, id)));
+    const boss = a && same(a.bossId, req.user.id);
+    const employee = a && same(a.employeeId, req.user.id);
     const admin = req.user.globalRole === 'admin';
     // Do not reveal that a record exists to people who cannot see it.
     if (!a || !(boss || employee || admin)) throw new HttpError(404, 'Not found');
@@ -41,18 +44,26 @@ const load =
     next();
   };
 
+const omitIp = ({ ip, ...rest }) => rest;
+// The signature images are only needed on the detail page.
+const omitSignature = ({ signature, ...rest }) => rest;
+const mine = (user) =>
+  or(eq(t.assignments.bossId, user.id), eq(t.assignments.employeeId, user.id));
+
 async function present(list, viewer) {
   const ids = list.flatMap((a) => [a.bossId, a.employeeId]);
-  const users = await User.find({ _id: { $in: ids } });
-  const names = new Map(users.map((u) => [String(u._id), u.name]));
+  const names = await users.namesOf(ids);
   return list.map((a) => {
-    const plain = a.toObject();
     // Network addresses are kept for evidence but not sent to the browser.
-    delete plain.proposal?.ip;
-    plain.agreements.forEach((g) => delete g.ip);
+    const plain = {
+      ...a,
+      _id: a.id,
+      proposal: a.proposal && omitIp(a.proposal),
+      agreements: a.agreements.map(omitIp),
+    };
     let myRole = 'admin';
-    if (same(a.bossId, viewer._id)) myRole = 'boss';
-    if (same(a.employeeId, viewer._id)) myRole = 'employee';
+    if (same(a.bossId, viewer.id)) myRole = 'boss';
+    if (same(a.employeeId, viewer.id)) myRole = 'employee';
     return {
       ...plain,
       bossName: names.get(String(a.bossId)),
@@ -65,23 +76,27 @@ async function present(list, viewer) {
 }
 
 router.get('/', async (req, res) => {
-  const filter =
-    req.user.globalRole === 'admin'
-      ? {}
-      : { $or: [{ bossId: req.user._id }, { employeeId: req.user._id }] };
-  const list = await Assignment.find(filter)
-    // Signature images are only needed on the detail page.
-    .select('-proposal.signature -agreements.signature')
-    .sort({ updatedAt: -1 })
+  const rows = await db
+    .select()
+    .from(t.assignments)
+    .where(req.user.globalRole === 'admin' ? undefined : mine(req.user))
+    .orderBy(desc(t.assignments.updatedAt))
     .limit(500);
+  const list = withIds(rows).map((a) => ({
+    ...a,
+    proposal: a.proposal && omitSignature(a.proposal),
+    agreements: a.agreements.map(omitSignature),
+  }));
   res.json({ assignments: await present(list, req.user) });
 });
 
 router.get('/people', requireBossPermission, async (req, res) => {
-  const users = await User.find({ _id: { $ne: req.user._id } }).sort({ name: 1 });
-  res.json({
-    people: users.map((u) => ({ id: String(u._id), name: u.name, email: u.email })),
-  });
+  const everyone = await db
+    .select({ id: t.users.id, name: t.users.name, email: t.users.email })
+    .from(t.users)
+    .where(ne(t.users.id, req.user.id))
+    .orderBy(asc(t.users.name));
+  res.json({ people: everyone });
 });
 
 router.post('/', requireBossPermission, async (req, res) => {
@@ -99,20 +114,28 @@ router.get('/scores', async (req, res) => {
     z.strictObject({ from: z.iso.date().optional(), to: z.iso.date().optional() }),
     req.query,
   );
-  const filter = { status: 'completed', points: { $ne: null } };
-  if (req.user.globalRole !== 'admin') {
-    filter.$or = [{ bossId: req.user._id }, { employeeId: req.user._id }];
-  }
-  if (range.from || range.to) {
-    filter['points.awardedAt'] = {
-      ...(range.from && { $gte: new Date(`${range.from}T00:00:00Z`) }),
-      ...(range.to && { $lte: new Date(`${range.to}T23:59:59.999Z`) }),
-    };
-  }
-  const records = await Assignment.find(filter).sort({ 'points.awardedAt': -1 }).lean();
+  const awardedAt = sql`(${t.assignments.points}->>'awardedAt')::timestamptz`;
+  const records = withIds(
+    await db
+      .select()
+      .from(t.assignments)
+      .where(
+        and(
+          eq(t.assignments.status, 'completed'),
+          sql`${t.assignments.points} is not null`,
+          req.user.globalRole === 'admin' ? undefined : mine(req.user),
+          range.from
+            ? sql`${awardedAt} >= ${new Date(`${range.from}T00:00:00Z`)}`
+            : undefined,
+          range.to
+            ? sql`${awardedAt} <= ${new Date(`${range.to}T23:59:59.999Z`)}`
+            : undefined,
+        ),
+      )
+      .orderBy(desc(awardedAt)),
+  );
   const scores = scoreboard(records);
-  const users = await User.find({ _id: { $in: scores.map((s) => s.employeeId) } });
-  const names = new Map(users.map((u) => [String(u._id), u.name]));
+  const names = await users.namesOf(scores.map((s) => s.employeeId));
   res.json({ scores: scores.map((s) => ({ ...s, name: names.get(s.employeeId) })) });
 });
 
@@ -123,12 +146,20 @@ router.get('/sheet', async (req, res) => {
     z.object({ employeeId: objectId.optional(), from: z.iso.date().optional() }),
     req.query,
   );
-  const filter = { status: { $ne: 'cancelled' } };
-  if (req.user.globalRole !== 'admin') {
-    filter.$or = [{ bossId: req.user._id }, { employeeId: req.user._id }];
-  }
-  if (query.employeeId) filter.employeeId = query.employeeId;
-  const found = await Assignment.find(filter).sort({ createdAt: 1 }).limit(500);
+  const found = withIds(
+    await db
+      .select()
+      .from(t.assignments)
+      .where(
+        and(
+          ne(t.assignments.status, 'cancelled'),
+          req.user.globalRole === 'admin' ? undefined : mine(req.user),
+          query.employeeId ? eq(t.assignments.employeeId, query.employeeId) : undefined,
+        ),
+      )
+      .orderBy(asc(t.assignments.createdAt))
+      .limit(500),
+  );
   const records = onSheet(await present(found, req.user), query.from);
   if (!records.length) throw new HttpError(404, 'There are no tasks for the sheet');
   pdf.taskSheet(res, records);

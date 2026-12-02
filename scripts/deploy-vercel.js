@@ -52,28 +52,13 @@ function stop(message) {
 
 const step = (text) => console.log(`\n=== ${text}`);
 
-/**
- * With DB_HOST set, only the database password is asked for and the address is
- * built here. Otherwise the whole connection string is pasted.
- */
-async function readDatabaseAddress() {
-  const host = process.env.DB_HOST;
-  if (!host) {
-    return ask('Paste the connection string (hidden), then press Enter: ', {
-      hidden: true,
-    });
-  }
-  const user =
-    (await ask('Database username (press Enter for tracker_demo): ')) || 'tracker_demo';
-  console.log(`Database server: ${host}`);
-  const secret = await ask(
-    `Type or paste the DATABASE password of ${user} (hidden), then press Enter: `,
-    { hidden: true },
-  );
-  if (!secret) stop('The database password is empty.');
-  // Encoding keeps symbols such as @ or # from breaking the address.
-  return `mongodb+srv://${encodeURIComponent(user)}:${encodeURIComponent(secret)}@${host}/project-tracker?retryWrites=true&w=majority`;
+/** The Supabase connection string (Session pooler) is pasted, hidden. */
+function readDatabaseAddress() {
+  return ask('Paste the Supabase connection string (hidden), then press Enter: ', {
+    hidden: true,
+  });
 }
+
 async function main() {
   step('1. Vercel sign-in (approve in your browser if asked)');
   if (!vercel('whoami', { quiet: true }) && !vercel('login')) {
@@ -99,13 +84,13 @@ async function main() {
     await ask('Press Enter here when saved... ');
   }
 
-  step('4. Your online database (MongoDB Atlas, see DEPLOY.md part 1)');
+  step('4. Your online database (Supabase, see DEPLOY.md part 1)');
   const uri = await readDatabaseAddress();
-  if (!/^mongodb(\+srv)?:\/\/.+@.+\/[^/?]+/.test(uri)) {
-    stop('It must look like mongodb+srv://USER:PASSWORD@host/project-tracker?...');
+  if (!/^postgres(ql)?:\/\/.+@.+\/[^/?]+/.test(uri)) {
+    stop('It must look like postgresql://postgres.PROJECT:PASSWORD@host:5432/postgres');
   }
-  if (uri.includes('<') || uri.includes('>')) {
-    stop('Replace <password> with the real password and remove the < > signs.');
+  if (uri.includes('[') || uri.includes(']')) {
+    stop('Replace [YOUR-PASSWORD] with the real password and remove the [ ] signs.');
   }
   const password = await ask(
     'Choose a demo password, 12+ characters (hidden), then press Enter: ',
@@ -116,7 +101,7 @@ async function main() {
   step('5. Adding sample data to the online database');
   const seed = spawnSync(process.execPath, ['src/seedOnline.js'], {
     cwd: path.join(ROOT, 'server'),
-    env: { ...process.env, MONGODB_URI: uri, DEMO_PASSWORD: password },
+    env: { ...process.env, DATABASE_URL: uri, DEMO_PASSWORD: password },
     stdio: 'inherit',
   });
   if (seed.status !== 0) {
@@ -128,7 +113,7 @@ async function main() {
 
   step('6. Saving the settings in Vercel');
   const settings = {
-    MONGODB_URI: uri,
+    DATABASE_URL: uri,
     JWT_SECRET: randomBytes(32).toString('hex'),
     CRON_SECRET: randomBytes(32).toString('hex'),
     LLM_OFFLINE: '1',

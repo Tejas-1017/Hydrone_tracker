@@ -1,6 +1,6 @@
 const { Router } = require('express');
 const { z } = require('zod');
-const Message = require('../models/Message');
+const { db, t, withId } = require('../db');
 const { requireProjectRole } = require('../middleware/auth');
 const { parse } = require('../services/http');
 const { buildFeed } = require('../services/feed');
@@ -21,13 +21,16 @@ router.post(
   requireProjectRole(['lead', 'member', 'approver']),
   async (req, res) => {
     const { text } = parse(messageSchema, req.body);
-    const message = await Message.create({
-      projectId: req.params.projectId,
-      userId: req.user._id,
-      text,
-      at: clock.now(),
-    });
-    res.status(201).json({ message });
+    const [message] = await db
+      .insert(t.messages)
+      .values({
+        projectId: req.params.projectId,
+        userId: req.user.id,
+        text,
+        at: clock.now(),
+      })
+      .returning();
+    res.status(201).json({ message: withId(message) });
   },
 );
 

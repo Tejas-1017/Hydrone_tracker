@@ -1,8 +1,21 @@
 // Sends one message to a person by email and, if they opted in, WhatsApp.
-const User = require('../models/User');
-const ReminderLog = require('../models/ReminderLog');
+const { eq } = require('drizzle-orm');
+const { db, t } = require('../db');
+const users = require('./users');
 const mailer = require('./mailer');
 const whatsapp = require('./whatsapp');
+
+/** True if this call took the key; false if it was already taken. */
+async function claimKey(key) {
+  const rows = await db
+    .insert(t.reminderLogs)
+    .values({ key })
+    .onConflictDoNothing()
+    .returning({ id: t.reminderLogs.id });
+  return rows.length > 0;
+}
+
+const releaseKey = (key) => db.delete(t.reminderLogs).where(eq(t.reminderLogs.key, key));
 
 function channelsFor(user, subject, text) {
   const channels = [['email', () => mailer.send({ to: user.email, subject, text })]];
@@ -22,23 +35,18 @@ function channelsFor(user, subject, text) {
 async function notify(userId, subject, text, { onceKey } = {}) {
   let sent = 0;
   try {
-    const user = await User.findById(userId);
+    const user = await users.findById(userId);
     if (!user) return 0;
     for (const [channel, deliver] of channelsFor(user, subject, text)) {
       const key = onceKey && `${onceKey}:${userId}:${channel}`;
       if (key) {
-        try {
-          await ReminderLog.create({ key });
-        } catch (err) {
-          if (err.code === 11000) continue;
-          throw err;
-        }
+        if (!(await claimKey(key))) continue;
       }
       try {
         await deliver();
         sent += 1;
       } catch (err) {
-        if (key) await ReminderLog.deleteOne({ key });
+        if (key) await releaseKey(key);
         console.error(`${channel} message failed:`, err.message);
       }
     }
@@ -48,4 +56,4 @@ async function notify(userId, subject, text, { onceKey } = {}) {
   return sent;
 }
 
-module.exports = { notify };
+module.exports = { notify, claimKey, releaseKey };

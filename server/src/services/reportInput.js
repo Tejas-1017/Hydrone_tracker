@@ -1,8 +1,5 @@
-const Project = require('../models/Project');
-const ProjectMember = require('../models/ProjectMember');
-const Meeting = require('../models/Meeting');
-const WeeklyCheckin = require('../models/WeeklyCheckin');
-const ActionItem = require('../models/ActionItem');
+const { eq } = require('drizzle-orm');
+const { db, t, withIds } = require('../db');
 const { localDate, daysBetween } = require('./dates');
 const clock = require('./clock');
 
@@ -90,21 +87,33 @@ function computeReportInput({
 }
 
 async function buildReportInput(meetingId) {
-  const meeting = await Meeting.findById(meetingId).lean();
-  if (!meeting) throw new Error('Meeting not found');
+  const [meetingRow] = await db
+    .select()
+    .from(t.meetings)
+    .where(eq(t.meetings.id, meetingId));
+  if (!meetingRow) throw new Error('Meeting not found');
+  const meeting = { ...meetingRow, _id: meetingRow.id };
   const { projectId } = meeting;
-  const [project, meetings, memberDocs, checkins, actionItems] = await Promise.all([
-    Project.findById(projectId).lean(),
-    Meeting.find({ projectId }).lean(),
-    ProjectMember.find({ projectId }).populate('userId', 'name').lean(),
-    WeeklyCheckin.find({ meetingId }).lean(),
-    ActionItem.find({ projectId }).lean(),
+  const [[project], meetings, memberRows, checkins, actionItems] = await Promise.all([
+    db.select().from(t.projects).where(eq(t.projects.id, projectId)),
+    db.select().from(t.meetings).where(eq(t.meetings.projectId, projectId)).then(withIds),
+    db
+      .select({
+        userId: t.projectMembers.userId,
+        name: t.users.name,
+        projectRole: t.projectMembers.projectRole,
+      })
+      .from(t.projectMembers)
+      .innerJoin(t.users, eq(t.users.id, t.projectMembers.userId))
+      .where(eq(t.projectMembers.projectId, projectId)),
+    db.select().from(t.weeklyCheckins).where(eq(t.weeklyCheckins.meetingId, meetingId)),
+    db
+      .select()
+      .from(t.actionItems)
+      .where(eq(t.actionItems.projectId, projectId))
+      .then(withIds),
   ]);
-  const members = memberDocs.map((m) => ({
-    userId: m.userId._id,
-    name: m.userId.name,
-    projectRole: m.projectRole,
-  }));
+  const members = memberRows;
   return computeReportInput({
     project,
     meeting,

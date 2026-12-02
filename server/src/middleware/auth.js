@@ -1,7 +1,8 @@
 const jwt = require('jsonwebtoken');
 const config = require('../config');
-const User = require('../models/User');
-const ProjectMember = require('../models/ProjectMember');
+const { and, eq } = require('drizzle-orm');
+const { db, t, first } = require('../db');
+const users = require('../services/users');
 const { HttpError, objectId } = require('../services/http');
 
 const COOKIE = 'token';
@@ -41,7 +42,7 @@ async function requireAuth(req, res, next) {
     throw new HttpError(401, 'Session is invalid or expired');
   }
   // Load fresh so role changes and deletions apply immediately.
-  const user = await User.findById(payload.sub);
+  const user = await users.findById(payload.sub);
   if (!user) throw new HttpError(401, 'Not signed in');
   if ((payload.v ?? 0) !== (user.sessionVersion ?? 0)) {
     throw new HttpError(401, 'The password changed. Please sign in again.');
@@ -49,7 +50,7 @@ async function requireAuth(req, res, next) {
   // The web app says which user its screen shows. Tabs share one cookie, so
   // after another sign-in an old tab must not read or act as the new user.
   const shown = req.get('x-screen-user');
-  if (shown && shown !== String(user._id)) {
+  if (shown && shown !== String(user.id)) {
     throw new HttpError(409, 'Another account signed in. Reloading this page.', {
       reason: 'user_changed',
     });
@@ -85,7 +86,17 @@ const requireProjectRole =
     if (!req.user) throw new HttpError(401, 'Not signed in');
     const { projectId } = req.params;
     if (!objectId.safeParse(projectId).success) throw new HttpError(404, 'Not found');
-    const membership = await ProjectMember.findOne({ projectId, userId: req.user._id });
+    const membership = first(
+      await db
+        .select()
+        .from(t.projectMembers)
+        .where(
+          and(
+            eq(t.projectMembers.projectId, projectId),
+            eq(t.projectMembers.userId, req.user.id),
+          ),
+        ),
+    );
     const asAdmin = adminCanView && req.user.globalRole === 'admin';
     if (!asAdmin && !(membership && roles.includes(membership.projectRole))) {
       throw new HttpError(403, 'Forbidden');

@@ -7,9 +7,8 @@ const offline = require('../services/offlineLlm');
 const { runJobs } = require('../jobs');
 const { DAY_MS } = require('../services/dates');
 const clock = require('../services/clock');
-const MeetingReport = require('../models/MeetingReport');
-const ReminderLog = require('../models/ReminderLog');
-const { useDb, makeProject, makeUser } = require('./helpers');
+const { t } = require('../db');
+const { useDb, makeProject, makeUser, total } = require('./helpers');
 
 useDb();
 const app = createApp();
@@ -60,12 +59,12 @@ it('runs the full project flow', async () => {
   // 20 hours before: reminders and the draft report, each exactly once.
   clock.set(new Date(new Date(first.scheduledAt).getTime() - (20 * DAY_MS) / 24));
   await runJobs();
-  const reminders = await ReminderLog.countDocuments();
+  const reminders = await total(t.reminderLogs);
   const emails = send.mock.calls.length;
   await runJobs();
-  expect(await ReminderLog.countDocuments()).toBe(reminders);
+  expect(await total(t.reminderLogs)).toBe(reminders);
   expect(send).toHaveBeenCalledTimes(emails);
-  expect(await MeetingReport.countDocuments()).toBe(1);
+  expect(await total(t.meetingReports)).toBe(1);
   await approver.agent.get(`${meetingUrl}/report`).expect(404);
   await lead.agent.post(`${meetingUrl}/report/publish`).expect(200);
   await approver.agent.get(`${meetingUrl}/report`).expect(200);

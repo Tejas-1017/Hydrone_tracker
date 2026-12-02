@@ -5,7 +5,7 @@ employee details until the "Before real use" list in `DEMO.md` is done.
 
 ## Quick way
 
-Do part 1 below (create the Atlas database), then run this **in your own
+Do part 1 below (create the Supabase database), then run this **in your own
 terminal** and answer its questions:
 
 ```powershell
@@ -24,17 +24,18 @@ settings and publishes. Parts 2 and 3 are the same steps by hand.
 | Signed PDF download, appraisal points              | AI report text (the demo uses a template)                                                           |
 | Meetings with a pasted link and Join button        | Real email and Zoom, until you add their settings in Vercel                                         |
 
-## 1. Create an online database (MongoDB Atlas)
+## 1. Create an online database (Supabase)
 
 Vercel cannot use the database on your computer.
 
-1. Sign up at <https://www.mongodb.com/cloud/atlas> and create a **free** cluster.
-2. **Database Access:** add a database user with a long random password.
-3. **Network Access:** Vercel has no fixed address on the free plan, so allow
-   `0.0.0.0/0`. The database is then protected only by that user's password.
-4. **Connect → Drivers:** copy the connection string. Put the password in it and
-   add the database name before the `?`, for example
-   `mongodb+srv://USER:PASSWORD@cluster.example.mongodb.net/project-tracker?retryWrites=true&w=majority`
+1. Sign up at <https://supabase.com> and create a project. Keep the database
+   password you choose.
+2. **Connect → Session pooler:** copy the connection string and put your password
+   in place of `[YOUR-PASSWORD]`. Symbols such as `@` or `#` must be percent-encoded.
+   It looks like
+   `postgresql://postgres.PROJECT:PASSWORD@aws-1-REGION.pooler.supabase.com:5432/postgres`
+3. Put it in `server/.env` as `DATABASE_URL=` and create the tables once:
+   `npm run db:migrate -w server`
 
 This string is a secret. Do not paste it into chats or commit it.
 
@@ -43,10 +44,10 @@ This string is a secret. Do not paste it into chats or commit it.
 In PowerShell, in the project folder (the values stay in this window only):
 
 ```powershell
-$env:MONGODB_URI = Read-Host "Paste the Atlas connection string"
+$env:DATABASE_URL = Read-Host "Paste the Supabase connection string"
 $env:DEMO_PASSWORD = Read-Host "Choose a demo password (12+ characters)"
 npm run seed:online
-Remove-Item Env:MONGODB_URI, Env:DEMO_PASSWORD
+Remove-Item Env:DATABASE_URL, Env:DEMO_PASSWORD
 ```
 
 It refuses to run on a database that already has accounts, and it never sends
@@ -69,7 +70,7 @@ In the Vercel dashboard open the new project, then **Settings**:
 
 | Name            | Value                                                                              |
 | --------------- | ---------------------------------------------------------------------------------- |
-| `MONGODB_URI`   | the Atlas connection string                                                        |
+| `DATABASE_URL`  | the Supabase connection string                                                     |
 | `JWT_SECRET`    | a new random value, 32+ characters (see below)                                     |
 | `CRON_SECRET`   | another random value, 32+ characters                                               |
 | `CLIENT_ORIGIN` | your site address, for example `https://your-app.vercel.app` (no slash at the end) |
@@ -136,7 +137,7 @@ can therefore send messages from your WhatsApp number, so protect that password.
 The Boss section's Employees page shows whether the laptop is connected and what
 happened to recent messages. Messages wait while the laptop or WhatsApp is off,
 and are dropped after 6 hours. "Sent" means OpenWA accepted the message; it does
-not prove it arrived. The Atlas access list must allow your computer too.
+not prove it arrived. Supabase allows connections from your computer by default.
 
 While it runs, the same window also keeps PDF copies in `DesktopHydrone_records`
 (one folder per employee: signed documents and a dated task sheet) and writes the

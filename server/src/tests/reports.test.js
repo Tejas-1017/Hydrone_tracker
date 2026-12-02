@@ -1,11 +1,11 @@
 const { createApp } = require('../app');
-const Meeting = require('../models/Meeting');
-const MeetingReport = require('../models/MeetingReport');
+const { asc } = require('drizzle-orm');
+const { db, t, withId } = require('../db');
 const llmClient = require('../services/llmClient');
 const reports = require('../services/reports');
 const { DAY_MS } = require('../services/dates');
 const clock = require('../services/clock');
-const { useDb, makeProject } = require('./helpers');
+const { useDb, makeProject, total, one } = require('./helpers');
 
 useDb();
 const app = createApp();
@@ -33,7 +33,9 @@ afterEach(() => jest.restoreAllMocks());
 async function setup() {
   const ctx = await makeProject(app);
   await ctx.signAll();
-  const meeting = await Meeting.findOne().sort({ scheduledAt: 1 });
+  const meeting = withId(
+    (await db.select().from(t.meetings).orderBy(asc(t.meetings.scheduledAt)))[0],
+  );
   const path = `${ctx.url}/meetings/${meeting._id}/report`;
   return { ...ctx, meeting, path };
 }
@@ -59,7 +61,7 @@ describe('LLM contract', () => {
     const { lead, path } = await setup();
     await lead.agent.post(`${path}/generate`).expect(502);
     expect(complete).toHaveBeenCalledTimes(3);
-    expect(await MeetingReport.countDocuments()).toBe(0);
+    expect(await total(t.meetingReports)).toBe(0);
   });
 
   it('a failed regeneration keeps the earlier draft', async () => {
@@ -67,7 +69,7 @@ describe('LLM contract', () => {
     await lead.agent.post(`${path}/generate`).expect(201);
     complete.mockRejectedValue(new Error('network'));
     await lead.agent.post(`${path}/generate`).expect(502);
-    const saved = await MeetingReport.findOne();
+    const saved = await one(t.meetingReports);
     expect(saved.status).toBe('draft');
     expect(saved.generatedJson.summary).toBe('ok');
   });
@@ -109,6 +111,6 @@ describe('report workflow', () => {
     expect(runs[0] + runs[1]).toBe(1);
     expect(await reports.generateDueReports()).toBe(0);
     expect(complete).toHaveBeenCalledTimes(1);
-    expect(await MeetingReport.countDocuments()).toBe(1);
+    expect(await total(t.meetingReports)).toBe(1);
   });
 });

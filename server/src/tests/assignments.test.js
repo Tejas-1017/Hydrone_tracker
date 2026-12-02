@@ -2,11 +2,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createApp } = require('../app');
-const Assignment = require('../models/Assignment');
+const { t } = require('../db');
 const clock = require('../services/clock');
 const { syncRecords } = require('../services/recordsFolder');
 const { workDocument, taskSheetDocument } = require('../services/workDocument');
-const { useDb, makeUser } = require('./helpers');
+const { useDb, makeUser, byId } = require('./helpers');
 
 useDb();
 const app = createApp();
@@ -104,7 +104,7 @@ describe('assigning work', () => {
       signature: 'Employee Name',
     });
     expect(record.agreements[0]).not.toHaveProperty('ip');
-    expect((await Assignment.findById(record._id)).agreements[0].ip).toBeTruthy();
+    expect((await byId(t.assignments, record._id)).agreements[0].ip).toBeTruthy();
     await boss.agent.post(`${url}/decision`).send({}).expect(404);
     await employee.agent.put(url).send({}).expect(404);
     await boss.agent.delete(url).expect(404);

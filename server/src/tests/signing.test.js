@@ -1,7 +1,6 @@
 const { createApp } = require('../app');
-const Project = require('../models/Project');
-const Signature = require('../models/Signature');
-const { useDb, makeProject, makeUser } = require('./helpers');
+const { t, db } = require('../db');
+const { useDb, makeProject, makeUser, total, byId } = require('./helpers');
 
 useDb();
 const app = createApp();
@@ -21,7 +20,7 @@ describe('signing', () => {
     const outsider = await makeUser(app, 'outsider');
     expect((await sign(lead, { documentHash: 'a'.repeat(64) })).status).toBe(409);
     await outsider.agent.post(`${url}/signatures`).send({}).expect(403);
-    expect(await Signature.countDocuments()).toBe(0);
+    expect(await total(t.signatures)).toBe(0);
   });
 
   it('rejects double signing, including simultaneous requests', async () => {
@@ -29,12 +28,12 @@ describe('signing', () => {
     const results = await Promise.all([sign(lead), sign(lead)]);
     expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
     expect((await sign(lead)).status).toBe(409);
-    expect(await Signature.countDocuments()).toBe(1);
+    expect(await total(t.signatures)).toBe(1);
   });
 
   it('finishes a signature that was saved without updating the project', async () => {
     const { sign, lead, id, project } = await makeProject(app);
-    await Signature.create({
+    await db.insert(t.signatures).values({
       projectId: id,
       revision: project.revision,
       userId: lead.id,
@@ -44,14 +43,14 @@ describe('signing', () => {
       documentHash: project.documentHash,
     });
     expect((await sign(lead)).status).toBe(201);
-    expect((await Project.findById(id)).pendingSignerIds).toHaveLength(2);
+    expect((await byId(t.projects, id)).pendingSignerIds).toHaveLength(2);
   });
 
   it('activates exactly once when the last signatures arrive together', async () => {
     const { sign, lead, member, approver, id } = await makeProject(app);
     const results = await Promise.all([sign(lead), sign(member), sign(approver)]);
     expect(results.map((r) => r.status)).toEqual([201, 201, 201]);
-    const saved = await Project.findById(id);
+    const saved = await byId(t.projects, id);
     expect(saved.status).toBe('active');
     expect(saved.pendingSignerIds).toHaveLength(0);
     expect(saved.activatedAt).toBeTruthy();
@@ -84,7 +83,7 @@ describe('signing', () => {
     // A signer still looking at the old text cannot sign the new one.
     expect((await sign(lead, { documentHash: project.documentHash })).status).toBe(409);
     await signAll();
-    const saved = await Project.findById(id);
+    const saved = await byId(t.projects, id);
     expect(saved.status).toBe('active');
     expect(saved.signedVersions.map((v) => v.snapshot.description)).toEqual([
       'D',

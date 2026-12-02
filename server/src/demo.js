@@ -21,6 +21,7 @@ function savedSecret() {
 // Set before config is loaded, and override anything in server/.env.
 Object.assign(process.env, {
   NODE_ENV: 'development',
+  DATABASE_URL: 'pglite:memory', // the demo opens its own database below
   PORT: '4000',
   CLIENT_ORIGIN: 'http://localhost:5173',
   JWT_SECRET: KEEP ? savedSecret() : randomBytes(32).toString('hex'),
@@ -37,17 +38,17 @@ if (!LIVE) {
     'WHATSAPP_API_URL',
     'WHATSAPP_API_TOKEN',
     'WHATSAPP_SESSION_ID',
-    'WHATSAPP_MODE',
     'ZOOM_ACCOUNT_ID',
     'ZOOM_CLIENT_ID',
     'ZOOM_CLIENT_SECRET',
   ]) {
     process.env[key] = '';
   }
+  // An empty string is not a valid mode; unset it so the default applies.
+  delete process.env.WHATSAPP_MODE;
 }
 
 const bcrypt = require('bcryptjs');
-const { MongoMemoryServer } = require('mongodb-memory-server');
 const { connectDb, disconnectDb } = require('./db');
 const { createApp } = require('./app');
 const { startJobs, runJobs } = require('./jobs');
@@ -56,20 +57,18 @@ const { seedDemo, PASSWORD, ACCOUNTS } = require('./demoData');
 // Demo reports use a template; saved mode uses a real model key if provided.
 if (!KEEP) process.env.LLM_OFFLINE = '1';
 
-async function startDatabase() {
-  if (!KEEP) return MongoMemoryServer.create();
+// A throwaway Postgres that runs inside this process. Saved mode keeps it in a folder.
+const databaseUrl = () => {
+  if (!KEEP) return 'pglite:memory';
   const dbPath = path.join(DATA, 'db');
   fs.mkdirSync(dbPath, { recursive: true });
-  return MongoMemoryServer.create({
-    instance: { dbPath, storageEngine: 'wiredTiger' },
-  });
-}
+  return `pglite:${dbPath}`;
+};
 
 async function main() {
   console.log(KEEP ? 'Opening your saved data...' : 'Starting a temporary database...');
-  const mongo = await startDatabase();
   if (KEEP) process.env.FIRST_USER_IS_BOSS = '1';
-  await connectDb(mongo.getUri());
+  await connectDb(databaseUrl());
   if (!KEEP) await seedDemo(await bcrypt.hash(PASSWORD, 12));
   await runJobs(); // drafts the report for tomorrow's meeting
 
@@ -110,8 +109,6 @@ async function main() {
     web.kill();
     server.close();
     await disconnectDb();
-    // Never delete the saved database folder.
-    await mongo.stop({ doCleanup: !KEEP });
     process.exit(code);
   };
   process.on('SIGINT', () => stop());

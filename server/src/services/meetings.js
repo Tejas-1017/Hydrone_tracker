@@ -1,5 +1,5 @@
-const Meeting = require('../models/Meeting');
-const Project = require('../models/Project');
+const { and, desc, eq, gt, isNull, lt, ne } = require('drizzle-orm');
+const { db, t } = require('../db');
 const { DAY_MS, localDate } = require('./dates');
 const actions = require('./actions');
 const clock = require('./clock');
@@ -23,46 +23,73 @@ function weeklyDates(signedAt, deadline, timeZone) {
 
 /** Drops future meetings of older revisions (or all, when `before` is omitted). */
 async function supersedeFuture(projectId, beforeRevision) {
-  await Meeting.updateMany(
-    {
-      projectId,
-      status: 'scheduled',
-      scheduledAt: { $gt: clock.now() },
-      ...(beforeRevision && { revision: { $lt: beforeRevision } }),
-    },
-    { status: 'superseded' },
-  );
+  await db
+    .update(t.meetings)
+    .set({ status: 'superseded', updatedAt: new Date() })
+    .where(
+      and(
+        eq(t.meetings.projectId, projectId),
+        eq(t.meetings.status, 'scheduled'),
+        gt(t.meetings.scheduledAt, clock.now()),
+        beforeRevision ? lt(t.meetings.revision, beforeRevision) : undefined,
+      ),
+    );
 }
 
 /** Idempotent: each (project, revision, sequence) is inserted at most once. */
 async function generateMeetings(project) {
-  const { _id: projectId, revision, activatedAt, deadline, timezone } = project;
+  const { id: projectId, revision, activatedAt, deadline, timezone } = project;
   await supersedeFuture(projectId, revision);
-  const last = await Meeting.findOne({
-    projectId,
-    revision: { $lt: revision },
-    status: { $ne: 'superseded' },
-  }).sort({ weekNumber: -1 });
+  const [last] = await db
+    .select()
+    .from(t.meetings)
+    .where(
+      and(
+        eq(t.meetings.projectId, projectId),
+        lt(t.meetings.revision, revision),
+        ne(t.meetings.status, 'superseded'),
+      ),
+    )
+    .orderBy(desc(t.meetings.weekNumber))
+    .limit(1);
   const offset = last?.weekNumber ?? 0;
   const dates = weeklyDates(activatedAt, deadline, timezone);
   if (dates.length) {
-    await Meeting.bulkWrite(
-      dates.map((scheduledAt, i) => ({
-        updateOne: {
-          filter: { projectId, revision, sequence: i + 1 },
-          update: { $setOnInsert: { scheduledAt, weekNumber: offset + i + 1 } },
-          upsert: true,
-        },
-      })),
-    );
+    await db
+      .insert(t.meetings)
+      .values(
+        dates.map((scheduledAt, i) => ({
+          projectId,
+          revision,
+          sequence: i + 1,
+          scheduledAt,
+          weekNumber: offset + i + 1,
+        })),
+      )
+      .onConflictDoNothing();
   }
   // An amendment may have landed while we were writing.
-  const still = await Project.exists({ _id: projectId, revision, status: 'active' });
-  if (!still) {
-    await Meeting.updateMany(
-      { projectId, revision, status: 'scheduled' },
-      { status: 'superseded' },
+  const [still] = await db
+    .select({ id: t.projects.id })
+    .from(t.projects)
+    .where(
+      and(
+        eq(t.projects.id, projectId),
+        eq(t.projects.revision, revision),
+        eq(t.projects.status, 'active'),
+      ),
     );
+  if (!still) {
+    await db
+      .update(t.meetings)
+      .set({ status: 'superseded', updatedAt: new Date() })
+      .where(
+        and(
+          eq(t.meetings.projectId, projectId),
+          eq(t.meetings.revision, revision),
+          eq(t.meetings.status, 'scheduled'),
+        ),
+      );
   }
   await actions.carryOver(projectId);
 }
@@ -72,15 +99,19 @@ async function generateMeetings(project) {
  * guard makes a re-run a no-op.
  */
 async function sweepMissed() {
-  const filter = {
-    status: 'scheduled',
-    minutesSubmittedAt: null,
-    scheduledAt: { $lt: new Date(clock.now().getTime() - MISSED_AFTER_MS) },
-  };
-  const projectIds = await Meeting.distinct('projectId', filter);
-  const { modifiedCount } = await Meeting.updateMany(filter, { status: 'missed' });
-  for (const id of projectIds) await actions.carryOver(id);
-  return modifiedCount;
+  const changed = await db
+    .update(t.meetings)
+    .set({ status: 'missed', updatedAt: new Date() })
+    .where(
+      and(
+        eq(t.meetings.status, 'scheduled'),
+        isNull(t.meetings.minutesSubmittedAt),
+        lt(t.meetings.scheduledAt, new Date(clock.now().getTime() - MISSED_AFTER_MS)),
+      ),
+    )
+    .returning({ projectId: t.meetings.projectId });
+  for (const id of new Set(changed.map((m) => m.projectId))) await actions.carryOver(id);
+  return changed.length;
 }
 
 module.exports = { weeklyDates, generateMeetings, supersedeFuture, sweepMissed };

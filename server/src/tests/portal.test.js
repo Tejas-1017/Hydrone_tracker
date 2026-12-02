@@ -1,8 +1,9 @@
 const request = require('supertest');
 const { createApp } = require('../app');
 const config = require('../config');
-const User = require('../models/User');
-const { useDb, makeUser } = require('./helpers');
+const { eq } = require('drizzle-orm');
+const { t } = require('../db');
+const { useDb, makeUser, patch, total } = require('./helpers');
 
 useDb();
 const app = createApp();
@@ -51,7 +52,7 @@ describe('separate boss and employee sections', () => {
     await login(browser, 'employee', boss).expect(403);
     // Losing boss rights ends access to the boss section at once.
     await login(browser, 'boss', boss).expect(200);
-    await User.updateOne({ _id: boss.id }, { canAssignWork: false });
+    await patch(t.users, eq(t.users.id, boss.id), { canAssignWork: false });
     await me(browser, 'boss').expect(403);
   });
 
@@ -59,7 +60,7 @@ describe('separate boss and employee sections', () => {
     await register('boss').expect(403);
     config.ALLOW_SIGNUP = false;
     await register('employee').expect(403);
-    expect(await User.countDocuments()).toBe(0);
+    expect(await total(t.users)).toBe(0);
   });
 
   it('in saved mode, the first account must be created as the boss', async () => {

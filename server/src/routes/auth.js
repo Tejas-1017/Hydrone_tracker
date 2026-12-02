@@ -3,8 +3,9 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { z } = require('zod');
 const config = require('../config');
-const User = require('../models/User');
-const ReminderLog = require('../models/ReminderLog');
+const { and, eq, asc, sql } = require('drizzle-orm');
+const { db, t, isUniqueViolation } = require('../db');
+const users = require('../services/users');
 const employees = require('../services/employees');
 const {
   portalOf,
@@ -35,7 +36,7 @@ const cookieOptions = () => ({
 
 function startSession(res, user, portal) {
   const token = jwt.sign(
-    { sub: String(user._id), v: user.sessionVersion },
+    { sub: String(user.id), v: user.sessionVersion },
     config.JWT_SECRET,
     {
       algorithm: 'HS256',
@@ -50,20 +51,26 @@ function startSession(res, user, portal) {
 
 /** One atomic claim, so two sign-ups at once cannot both become the boss. */
 async function claimFirstBoss(user) {
-  const oldest = await User.findOne().sort({ _id: 1 });
-  if (String(oldest._id) !== String(user._id)) return false;
-  try {
-    await ReminderLog.create({ key: 'first-boss' });
-    return true;
-  } catch (err) {
-    if (err.code === 11000) return false;
-    throw err;
-  }
+  const [oldest] = await db
+    .select({ id: t.users.id })
+    .from(t.users)
+    .orderBy(asc(t.users.createdAt), asc(t.users.id))
+    .limit(1);
+  if (oldest.id !== user.id) return false;
+  const claimed = await db
+    .insert(t.reminderLogs)
+    .values({ key: 'first-boss' })
+    .onConflictDoNothing()
+    .returning({ id: t.reminderLogs.id });
+  return claimed.length > 0;
 }
+
+const anyUser = async () =>
+  (await db.select({ id: t.users.id }).from(t.users).limit(1)).length > 0;
 
 /** What the sign-in pages may offer. */
 async function signupOptions() {
-  const needsBoss = process.env.FIRST_USER_IS_BOSS === '1' && !(await User.exists({}));
+  const needsBoss = process.env.FIRST_USER_IS_BOSS === '1' && !(await anyUser());
   return { signup: config.ALLOW_SIGNUP, needsBoss };
 }
 
@@ -88,32 +95,35 @@ router.post('/register', async (req, res) => {
   const passwordHash = await bcrypt.hash(plain, 12);
   let user;
   try {
-    user = await User.create({ name, email: address, passwordHash });
+    [user] = await db
+      .insert(t.users)
+      .values({ name, email: address, passwordHash })
+      .returning();
   } catch (err) {
-    if (err.code === 11000) throw new HttpError(409, 'Email is already registered');
+    if (isUniqueViolation(err)) throw new HttpError(409, 'Email is already registered');
     throw err;
   }
   // Saved mode only (set by `npm run app`): the very first account is the boss.
   if (process.env.FIRST_USER_IS_BOSS === '1' && (await claimFirstBoss(user))) {
-    user = await User.findByIdAndUpdate(
-      user._id,
-      { globalRole: 'admin', canAssignWork: true, canCreateProjects: true },
-      { returnDocument: 'after' },
-    );
+    [user] = await db
+      .update(t.users)
+      .set({ globalRole: 'admin', canAssignWork: true, canCreateProjects: true })
+      .where(eq(t.users.id, user.id))
+      .returning();
   }
   startSession(res, user, portalOf(req));
-  res.status(201).json({ user: user.toPublic() });
+  res.status(201).json({ user: users.toPublic(user) });
 });
 
 router.post('/login', async (req, res) => {
   const input = parse(loginSchema, req.body);
-  const user = await User.findOne({ email: input.email }).select('+passwordHash');
+  const user = await users.findWithHashByEmail(input.email);
   if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
     throw new HttpError(401, 'Wrong email or password');
   }
   assertFitsPortal(user, portalOf(req));
   startSession(res, user, portalOf(req));
-  res.json({ user: user.toPublic() });
+  res.json({ user: users.toPublic(user) });
 });
 
 router.post('/logout', (req, res) => {
@@ -126,7 +136,7 @@ const changeSchema = z.strictObject({ current: z.string().min(1).max(72), passwo
 // Anyone may change their own password. The current one is always required.
 router.post('/password', requireAuth, async (req, res) => {
   const input = parse(changeSchema, req.body);
-  const { passwordHash } = await User.findById(req.user._id).select('+passwordHash');
+  const { passwordHash } = await users.findWithHashById(req.user.id);
   if (!(await bcrypt.compare(input.current, passwordHash))) {
     throw new HttpError(400, 'The current password is wrong');
   }
@@ -134,21 +144,24 @@ router.post('/password', requireAuth, async (req, res) => {
     throw new HttpError(400, 'Choose a different password');
   }
   // Only if nobody changed it in between.
-  const user = await User.findOneAndUpdate(
-    { _id: req.user._id, passwordHash },
-    {
+  const [user] = await db
+    .update(t.users)
+    .set({
       passwordHash: await bcrypt.hash(input.password, 12),
       mustChangePassword: false,
-      $inc: { sessionVersion: 1 },
-    },
-    { returnDocument: 'after' },
-  );
+      sessionVersion: sql`${t.users.sessionVersion} + 1`,
+      updatedAt: new Date(),
+    })
+    .where(and(eq(t.users.id, req.user.id), eq(t.users.passwordHash, passwordHash)))
+    .returning();
   if (!user) throw new HttpError(409, 'The password just changed. Sign in again.');
   startSession(res, user, portalOf(req));
-  res.json({ user: user.toPublic() });
+  res.json({ user: users.toPublic(user) });
 });
 
-router.get('/me', requireAuth, (req, res) => res.json({ user: req.user.toPublic() }));
+router.get('/me', requireAuth, (req, res) =>
+  res.json({ user: users.toPublic(req.user) }),
+);
 
 const contactSchema = z
   .strictObject({
@@ -171,11 +184,15 @@ router.get('/me/contact', requireAuth, (req, res) => {
 router.put('/me/contact', requireAuth, async (req, res) => {
   const input = parse(contactSchema, req.body);
   // Remember a personal refusal; a personal yes clears it.
-  if (input.whatsappOptIn) req.user.whatsappOptedOut = false;
-  else if (req.user.whatsappOptIn) req.user.whatsappOptedOut = true;
-  req.user.set(input);
-  await req.user.save();
-  res.json({ contact: contactOf(req.user) });
+  const update = { ...input, updatedAt: new Date() };
+  if (input.whatsappOptIn) update.whatsappOptedOut = false;
+  else if (req.user.whatsappOptIn) update.whatsappOptedOut = true;
+  const [saved] = await db
+    .update(t.users)
+    .set(update)
+    .where(eq(t.users.id, req.user.id))
+    .returning();
+  res.json({ contact: contactOf(saved) });
 });
 
 const inviteSchema = z.strictObject({ token: z.string().min(20).max(100), password });
@@ -184,7 +201,7 @@ router.post('/accept-invite', async (req, res) => {
   const input = parse(inviteSchema, req.body);
   const user = await employees.acceptInvite(input.token, input.password);
   startSession(res, user, portalOf(req));
-  res.json({ user: user.toPublic() });
+  res.json({ user: users.toPublic(user) });
 });
 
 module.exports = router;

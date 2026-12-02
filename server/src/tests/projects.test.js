@@ -1,7 +1,8 @@
 const { createApp } = require('../app');
-const Project = require('../models/Project');
+const { eq } = require('drizzle-orm');
+const { t } = require('../db');
 const { withProjectLock } = require('../services/projectLock');
-const { useDb, makeUser } = require('./helpers');
+const { useDb, makeUser, patch } = require('./helpers');
 
 useDb();
 const app = createApp();
@@ -43,7 +44,7 @@ describe('projects', () => {
     const { lead, member, url, id } = await setup();
     await lead.agent.patch(url).send({ status: 'active' }).expect(400);
     for (const status of ['pending_signatures', 'active', 'completed']) {
-      await Project.updateOne({ _id: id }, { status });
+      await patch(t.projects, eq(t.projects.id, id), { status });
       await lead.agent.patch(url).send({ title: 'x' }).expect(409);
       await lead.agent.delete(url).expect(409);
       await lead.agent.delete(`${url}/members/${member.id}`).expect(409);

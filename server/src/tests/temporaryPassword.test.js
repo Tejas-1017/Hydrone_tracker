@@ -1,6 +1,7 @@
 const request = require('supertest');
 const { createApp } = require('../app');
-const User = require('../models/User');
+const { eq } = require('drizzle-orm');
+const { db, t } = require('../db');
 const { useDb } = require('./helpers');
 
 useDb();
@@ -13,7 +14,10 @@ async function bossAgent() {
   const agent = request.agent(app);
   const body = { name: 'Boss', email: 'boss@example.test', password: 'boss-password' };
   await agent.post('/api/auth/register').send(body).expect(201);
-  await User.updateOne({ email: body.email }, { canAssignWork: true });
+  await db
+    .update(t.users)
+    .set({ canAssignWork: true })
+    .where(eq(t.users.email, body.email));
   return agent;
 }
 const add = (boss, extra = { password: TEMP }) =>

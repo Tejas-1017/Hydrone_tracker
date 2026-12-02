@@ -1,12 +1,12 @@
 const { createApp } = require('../app');
-const Meeting = require('../models/Meeting');
-const ActionItem = require('../models/ActionItem');
+const { asc, eq, ne } = require('drizzle-orm');
+const { db, t, withIds } = require('../db');
 const { weeklyDates, sweepMissed } = require('../services/meetings');
 const { onActivated } = require('../services/lifecycle');
 const { carryOver } = require('../services/actions');
 const { localDate, DAY_MS } = require('../services/dates');
 const clock = require('../services/clock');
-const { useDb, makeProject } = require('./helpers');
+const { useDb, makeProject, total, byId } = require('./helpers');
 
 useDb();
 const app = createApp();
@@ -37,7 +37,9 @@ async function activeProject() {
   clock.set(signed);
   const ctx = await makeProject(app, { deadline: '2026-02-02' });
   await ctx.signAll();
-  const meetings = await Meeting.find().sort({ scheduledAt: 1 });
+  const meetings = withIds(
+    await db.select().from(t.meetings).orderBy(asc(t.meetings.scheduledAt)),
+  );
   return { ...ctx, meetings };
 }
 
@@ -46,7 +48,7 @@ describe('meetings', () => {
     const { meetings, id } = await activeProject();
     expect(meetings.map((m) => m.weekNumber)).toEqual([1, 2, 3, 4]);
     await onActivated(id);
-    expect(await Meeting.countDocuments()).toBe(4);
+    expect(await total(t.meetings)).toBe(4);
   });
 
   it('only the lead reschedules or cancels', async () => {
@@ -65,9 +67,11 @@ describe('meetings', () => {
     await activeProject();
     clock.advanceDays(10); // week 1 was 3 days ago
     expect(await sweepMissed()).toBe(1);
-    const before = await Meeting.find().sort({ weekNumber: 1 }).lean();
+    const byWeek = async () =>
+      withIds(await db.select().from(t.meetings).orderBy(asc(t.meetings.weekNumber)));
+    const before = await byWeek();
     expect(await sweepMissed()).toBe(0);
-    expect(await Meeting.find().sort({ weekNumber: 1 }).lean()).toEqual(before);
+    expect(await byWeek()).toEqual(before);
     expect(before[0].status).toBe('missed');
   });
 
@@ -78,11 +82,13 @@ describe('meetings', () => {
       .post(`${url}/amend`)
       .send({ changes: { deadline: '2026-02-10' } })
       .expect(200);
-    expect(await Meeting.countDocuments({ status: 'superseded' })).toBe(3);
+    expect(await total(t.meetings, eq(t.meetings.status, 'superseded'))).toBe(3);
     await signAll();
-    const live = await Meeting.find({ status: { $ne: 'superseded' } }).sort({
-      scheduledAt: 1,
-    });
+    const live = await db
+      .select()
+      .from(t.meetings)
+      .where(ne(t.meetings.status, 'superseded'))
+      .orderBy(asc(t.meetings.scheduledAt));
     // Re-signed Jan 13: Jan 20, 27, Feb 3, 10 follow the kept week 1.
     expect(live.map((m) => m.weekNumber)).toEqual([1, 2, 3, 4, 5]);
   });
@@ -119,11 +125,11 @@ describe('check-ins and action items', () => {
     clock.set(new Date(meetings[0].scheduledAt.getTime() + 3 * DAY_MS));
     await sweepMissed();
     await carryOver(id);
-    const moved = await ActionItem.findById(open._id);
+    const moved = await byId(t.actionItems, open._id);
     expect(String(moved.meetingId)).toBe(String(meetings[1]._id));
     expect(String(moved.carriedFromMeetingId)).toBe(String(meetings[0]._id));
     expect(moved.meetingIds).toHaveLength(2);
-    const kept = await ActionItem.findById(finished._id);
+    const kept = await byId(t.actionItems, finished._id);
     expect(String(kept.meetingId)).toBe(String(meetings[0]._id));
   });
 });

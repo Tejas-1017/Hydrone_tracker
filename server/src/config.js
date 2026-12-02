@@ -10,7 +10,8 @@ if (process.env.NODE_ENV !== 'test') {
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
-  MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27017/project-tracker'),
+  // Supabase pooler address, or pglite:memory for a throwaway in-process database.
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL is not set (see .env.example)'),
   CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
   JWT_SECRET: z
     .string()
@@ -43,7 +44,10 @@ const schema = z.object({
 
 const env = { ...process.env };
 // Tests need no .env file.
-if (env.NODE_ENV === 'test') env.JWT_SECRET ||= 'test-only-secret-'.repeat(3);
+if (env.NODE_ENV === 'test') {
+  env.JWT_SECRET ||= 'test-only-secret-'.repeat(3);
+  env.DATABASE_URL ||= 'pglite:memory';
+}
 
 // On Vercel the site's own address is known without setting it by hand.
 if (!env.CLIENT_ORIGIN && env.VERCEL_PROJECT_PRODUCTION_URL) {

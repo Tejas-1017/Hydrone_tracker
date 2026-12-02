@@ -1,12 +1,8 @@
 // Sample data, built through the same services the app uses. The clock is moved
 // back so the project has a history, then returned to real time.
-const User = require('./models/User');
-const Project = require('./models/Project');
-const Meeting = require('./models/Meeting');
-const WeeklyCheckin = require('./models/WeeklyCheckin');
-const ActionItem = require('./models/ActionItem');
-const MeetingReport = require('./models/MeetingReport');
-const Message = require('./models/Message');
+const { asc, eq } = require('drizzle-orm');
+const { db, t, withId, withIds } = require('./db');
+const { findProject } = require('./services/projectStore');
 const work = require('./services/assignments');
 const meetings = require('./services/workMeetings');
 const projects = require('./services/projects');
@@ -35,7 +31,7 @@ async function seedWork(boss, employee) {
       details: '',
       doneMeans,
       neededBy: due,
-      employeeId: employee._id,
+      employeeId: employee.id,
       timezone: 'UTC',
     });
   const sign = (a, note = '') =>
@@ -93,7 +89,7 @@ async function seedWork(boss, employee) {
     timezone: 'UTC',
     repeat: 'weekly',
     until: null,
-    attendeeIds: [String(employee._id)],
+    attendeeIds: [String(employee.id)],
   });
 
   // Not accepted yet: the employee's turn.
@@ -107,18 +103,22 @@ async function seedWork(boss, employee) {
 async function seedDemo(passwordHash) {
   const users = {};
   for (const a of ACCOUNTS) {
-    users[a.key] = await User.create({
-      name: a.name,
-      email: a.email,
-      passwordHash,
-      globalRole: a.key === 'admin' ? 'admin' : 'user',
-      canCreateProjects: a.key === 'boss',
-      canAssignWork: a.key === 'boss',
-    });
+    const [row] = await db
+      .insert(t.users)
+      .values({
+        name: a.name,
+        email: a.email,
+        passwordHash,
+        globalRole: a.key === 'admin' ? 'admin' : 'user',
+        canCreateProjects: a.key === 'boss',
+        canAssignWork: a.key === 'boss',
+      })
+      .returning();
+    users[a.key] = withId(row);
   }
   const { member, boss } = users;
   const lead = boss; // the boss runs the projects too
-  await User.updateOne({ _id: member._id }, { addedBy: boss._id });
+  await db.update(t.users).set({ addedBy: boss.id }).where(eq(t.users.id, member.id));
   const day = (offset) =>
     localDate(new Date(clock.now().getTime() + offset * DAY_MS), 'UTC');
   const deadline = day(40);
@@ -130,7 +130,7 @@ async function seedDemo(passwordHash) {
       deadline,
       timezone: 'UTC',
     });
-    await projects.addMember(project._id, {
+    await projects.addMember(project.id, {
       email: member.email,
       projectRole: 'member',
       mustSign: true,
@@ -138,7 +138,7 @@ async function seedDemo(passwordHash) {
     return project;
   }
   async function signAs(id, user) {
-    const project = await Project.findById(id);
+    const project = await findProject(id);
     await signing.sign(
       project,
       user,
@@ -155,8 +155,8 @@ async function seedDemo(passwordHash) {
     'Flight log analyser',
     'Parse flight logs and flag unusual motor temperatures.',
   );
-  await signing.requestSignoff(pending._id);
-  await signAs(pending._id, lead); // the employee's signature is still needed
+  await signing.requestSignoff(pending.id);
+  await signAs(pending.id, lead); // the employee's signature is still needed
 
   // 3. Active for 13 days: week 1 is finished, week 2 is tomorrow.
   clock.advanceDays(-13);
@@ -164,26 +164,34 @@ async function seedDemo(passwordHash) {
     'Survey drone payload',
     'Integrate a mapping camera on the survey drone and complete field tests.',
   );
-  await signing.requestSignoff(active._id);
-  for (const user of [lead, member]) await signAs(active._id, user);
-  const [week1, week2] = await Meeting.find({ projectId: active._id }).sort({
-    scheduledAt: 1,
-  });
-  await Meeting.updateOne({ _id: week1._id }, { scribeId: member._id });
-  await Meeting.updateOne({ _id: week2._id }, { scribeId: member._id });
+  await signing.requestSignoff(active.id);
+  for (const user of [lead, member]) await signAs(active.id, user);
+  const [week1, week2] = withIds(
+    await db
+      .select()
+      .from(t.meetings)
+      .where(eq(t.meetings.projectId, active.id))
+      .orderBy(asc(t.meetings.scheduledAt)),
+  );
+  for (const w of [week1, week2]) {
+    await db
+      .update(t.meetings)
+      .set({ scribeId: member.id })
+      .where(eq(t.meetings.id, w.id));
+  }
 
   const addTask = async (title, assignee, dueOffset, status) => {
-    await ActionItem.create({
-      projectId: active._id,
+    await db.insert(t.actionItems).values({
+      projectId: active.id,
       title,
-      assigneeId: assignee._id,
+      assigneeId: assignee.id,
       dueDate: day(13 + dueOffset),
       status,
-      createdBy: lead._id,
+      createdBy: lead.id,
       assignedAt: clock.now(),
       completedAt: status === 'done' ? clock.now() : null,
-      meetingId: week1._id,
-      meetingIds: [week1._id],
+      meetingId: week1.id,
+      meetingIds: [week1.id],
     });
   };
   await addTask('Choose the camera mount', member, -7, 'done');
@@ -191,10 +199,10 @@ async function seedDemo(passwordHash) {
   await addTask('Book the test field', lead, 5, 'not_started');
 
   const checkin = (meeting, user, done, blocked, next) =>
-    WeeklyCheckin.create({
-      projectId: active._id,
-      meetingId: meeting._id,
-      userId: user._id,
+    db.insert(t.weeklyCheckins).values({
+      projectId: active.id,
+      meetingId: meeting.id,
+      userId: user.id,
       done,
       blocked,
       next,
@@ -202,26 +210,28 @@ async function seedDemo(passwordHash) {
     });
 
   const say = (user, text) =>
-    Message.create({ projectId: active._id, userId: user._id, text, at: clock.now() });
+    db
+      .insert(t.messages)
+      .values({ projectId: active.id, userId: user.id, text, at: clock.now() });
   await say(lead, 'Welcome! I have added the first tasks. Check your list.');
 
   clock.advanceDays(6); // the day before week 1
   await checkin(week1, member, 'Mount chosen and ordered', '', 'Bench test');
   await checkin(week1, lead, 'Agreed the test plan', '', 'Book the field');
   await reports.generateReport(week1);
-  await MeetingReport.updateOne(
-    { meetingId: week1._id },
-    { status: 'published', publishedAt: clock.now() },
-  );
+  await db
+    .update(t.meetingReports)
+    .set({ status: 'published', publishedAt: clock.now() })
+    .where(eq(t.meetingReports.meetingId, week1.id));
 
   clock.advanceDays(1.1); // just after week 1
-  await submitMinutes(await Meeting.findById(week1._id), member, {
+  await submitMinutes(week1, member, {
     content: 'Reviewed the mount choice. The bench test needs a damping plate.',
     decisions: ['Order a damping plate'],
     actionItems: [
       {
         title: 'Order damping plate',
-        assigneeId: String(lead._id),
+        assigneeId: String(lead.id),
         dueDate: day(10),
       },
     ],
@@ -239,7 +249,7 @@ async function seedDemo(passwordHash) {
   );
   await say(member, 'The vibration test has started. I need the damping plate.');
   await say(lead, 'I will chase the order today.');
-  await actions.carryOver(active._id);
+  await actions.carryOver(active.id);
   await seedWork(boss, member);
 }
 

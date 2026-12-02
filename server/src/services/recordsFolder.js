@@ -2,8 +2,9 @@
 // computer that runs the relay: one sub-folder per employee.
 const fs = require('node:fs');
 const path = require('node:path');
-const Assignment = require('../models/Assignment');
-const User = require('../models/User');
+const { and, asc, eq, ne } = require('drizzle-orm');
+const { db, t, withIds } = require('../db');
+const users = require('./users');
 const { workDocument, taskSheetDocument, onSheet } = require('./workDocument');
 const { lateness } = require('./assignments');
 const { writeBlocks } = require('./pdf');
@@ -21,22 +22,33 @@ const tail = (id) => String(id).slice(-6);
  * already written. Returns the number of files written.
  */
 async function syncRecords(folder, seen) {
-  const filter = { status: { $ne: 'cancelled' } };
+  const notCancelled = ne(t.assignments.status, 'cancelled');
   const stamps = new Map();
-  for (const a of await Assignment.find(filter).select('employeeId updatedAt').lean()) {
+  const all = await db
+    .select({
+      id: t.assignments.id,
+      employeeId: t.assignments.employeeId,
+      updatedAt: t.assignments.updatedAt,
+    })
+    .from(t.assignments)
+    .where(notCancelled);
+  for (const a of all) {
     const key = String(a.employeeId);
-    stamps.set(key, `${stamps.get(key) ?? ''}${a._id}@${+a.updatedAt};`);
+    stamps.set(key, `${stamps.get(key) ?? ''}${a.id}@${+a.updatedAt};`);
   }
   let written = 0;
   for (const [employeeId, stamp] of stamps) {
     if (seen.get(employeeId) === stamp) continue;
-    const found = await Assignment.find({ ...filter, employeeId }).sort({ createdAt: 1 });
-    const users = await User.find({
-      _id: { $in: found.flatMap((a) => [a.bossId, a.employeeId]) },
-    });
-    const names = new Map(users.map((u) => [String(u._id), u.name]));
+    const found = withIds(
+      await db
+        .select()
+        .from(t.assignments)
+        .where(and(notCancelled, eq(t.assignments.employeeId, employeeId)))
+        .orderBy(asc(t.assignments.createdAt)),
+    );
+    const names = await users.namesOf(found.flatMap((a) => [a.bossId, a.employeeId]));
     const records = found.map((a) => ({
-      ...a.toObject(),
+      ...a,
       ...lateness(a),
       bossName: names.get(String(a.bossId)),
       employeeName: names.get(String(a.employeeId)),

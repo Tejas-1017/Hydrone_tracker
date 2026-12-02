@@ -3,6 +3,7 @@ const meetings = require('../services/meetings');
 const reports = require('../services/reports');
 const notifications = require('../services/notifications');
 const workMeetings = require('../services/workMeetings');
+const { cleanOutbox } = require('../services/relay');
 
 // Every task must be idempotent: a re-run is a no-op for processed records.
 const tasks = [
@@ -12,6 +13,7 @@ const tasks = [
   ['meeting-reminders', notifications.remindMeetings],
   ['zoom-meeting-reminders', workMeetings.remindDueMeetings],
   ['pre-meeting-reports', reports.generateDueReports],
+  ['outbox-cleanup', cleanOutbox],
 ];
 
 async function runJobs() {

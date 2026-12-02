@@ -4,7 +4,7 @@ const { createApp } = require('./app');
 const { startJobs, runJobs } = require('./jobs');
 
 async function main() {
-  await connectDb(config.MONGODB_URI);
+  await connectDb(config.DATABASE_URL);
   await runJobs();
   startJobs();
   createApp().listen(config.PORT, (err) => {

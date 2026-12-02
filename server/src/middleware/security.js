@@ -2,7 +2,7 @@ const { rateLimit } = require('express-rate-limit');
 const config = require('../config');
 const { HttpError } = require('../services/http');
 
-/** Rejects keys that could act as Mongo operators or pollute prototypes. */
+/** Rejects keys that could pollute prototypes or smuggle in odd object shapes. */
 function hasUnsafeKey(value, depth = 0) {
   if (!value || typeof value !== 'object') return false;
   if (depth > 10) return true;

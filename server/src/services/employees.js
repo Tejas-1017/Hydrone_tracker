@@ -6,10 +6,8 @@ const { createHash, randomBytes } = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const { z } = require('zod');
 const config = require('../config');
-const User = require('../models/User');
-const Assignment = require('../models/Assignment');
-const WorkMeeting = require('../models/WorkMeeting');
-const ProjectMember = require('../models/ProjectMember');
+const { and, asc, eq, ne, or, sql } = require('drizzle-orm');
+const { db, t, first, isUniqueViolation } = require('../db');
 const mailer = require('./mailer');
 const whatsapp = require('./whatsapp');
 const { HttpError } = require('./http');
@@ -104,14 +102,15 @@ async function sendInvite(user, token) {
 
 /** True until the person has a password only they know. */
 const isWaiting = (u) => Boolean(u.invite?.tokenHash || u.mustChangePassword);
-const STILL_WAITING = {
-  $or: [{ 'invite.tokenHash': { $ne: null } }, { mustChangePassword: true }],
-};
+const STILL_WAITING = or(
+  sql`${t.users.invite}->>'tokenHash' is not null`,
+  eq(t.users.mustChangePassword, true),
+);
 // Nobody knows this value: signing in with it is impossible.
 const unusableHash = () => bcrypt.hash(randomBytes(32).toString('base64'), 12);
 
 const present = (u) => ({
-  id: String(u._id),
+  id: String(u.id),
   name: u.name,
   email: u.email,
   phone: u.phone,
@@ -124,16 +123,25 @@ const present = (u) => ({
 /** A boss manages the people they added; an admin manages everyone else. */
 const scopeFor = (boss) =>
   boss.globalRole === 'admin'
-    ? { _id: { $ne: boss._id }, globalRole: 'user' }
-    : { addedBy: boss._id };
+    ? and(ne(t.users.id, boss.id), eq(t.users.globalRole, 'user'))
+    : eq(t.users.addedBy, boss.id);
 
 async function list(boss) {
-  const users = await User.find(scopeFor(boss)).sort({ name: 1 });
-  return users.map(present);
+  const rows = await db
+    .select()
+    .from(t.users)
+    .where(scopeFor(boss))
+    .orderBy(asc(t.users.name));
+  return rows.map(present);
 }
 
 async function find(boss, id) {
-  const user = await User.findOne({ $and: [scopeFor(boss), { _id: id }] });
+  const user = first(
+    await db
+      .select()
+      .from(t.users)
+      .where(and(scopeFor(boss), eq(t.users.id, id))),
+  );
   if (!user) throw new HttpError(404, 'Employee not found');
   return user;
 }
@@ -143,15 +151,18 @@ async function add(boss, input) {
   const { token, invite } = newInvite();
   let user;
   try {
-    user = await User.create({
-      ...person,
-      passwordHash: password ? await bcrypt.hash(password, 12) : await unusableHash(),
-      mustChangePassword: Boolean(password),
-      invite: password ? null : invite,
-      addedBy: boss._id,
-    });
+    [user] = await db
+      .insert(t.users)
+      .values({
+        ...person,
+        passwordHash: password ? await bcrypt.hash(password, 12) : await unusableHash(),
+        mustChangePassword: Boolean(password),
+        invite: password ? null : invite,
+        addedBy: boss.id,
+      })
+      .returning();
   } catch (err) {
-    if (err.code === 11000) {
+    if (isUniqueViolation(err)) {
       throw new HttpError(409, 'Someone with that email already has an account');
     }
     throw err;
@@ -176,15 +187,18 @@ async function sendWelcome(user) {
 /** Only until they have their own password: never a reset of that one. */
 async function setTemporaryPassword(boss, id, password) {
   await find(boss, id);
-  const user = await User.findOneAndUpdate(
-    { _id: id, ...STILL_WAITING },
-    {
-      passwordHash: await bcrypt.hash(password, 12),
-      mustChangePassword: true,
-      invite: null,
-      $inc: { sessionVersion: 1 },
-    },
-    { returnDocument: 'after' },
+  const user = first(
+    await db
+      .update(t.users)
+      .set({
+        passwordHash: await bcrypt.hash(password, 12),
+        mustChangePassword: true,
+        invite: null,
+        sessionVersion: sql`${t.users.sessionVersion} + 1`,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(t.users.id, id), STILL_WAITING))
+      .returning(),
   );
   if (!user) throw new HttpError(409, 'This person already set their own password');
   return present(user);
@@ -199,9 +213,12 @@ async function edit(boss, id, input) {
       'This person turned WhatsApp off. Only they can turn it back on.',
     );
   }
-  user.set(input);
-  await user.save();
-  return present(user);
+  const [saved] = await db
+    .update(t.users)
+    .set({ ...input, updatedAt: new Date() })
+    .where(eq(t.users.id, user.id))
+    .returning();
+  return present(saved);
 }
 
 /** Only for people who have not set a password yet: never a password reset. */
@@ -209,15 +226,18 @@ async function reinvite(boss, id) {
   await find(boss, id);
   const { token, invite } = newInvite();
   // A new link also cancels any temporary password.
-  const user = await User.findOneAndUpdate(
-    { _id: id, ...STILL_WAITING },
-    {
-      invite,
-      passwordHash: await unusableHash(),
-      mustChangePassword: false,
-      $inc: { sessionVersion: 1 },
-    },
-    { returnDocument: 'after' },
+  const user = first(
+    await db
+      .update(t.users)
+      .set({
+        invite,
+        passwordHash: await unusableHash(),
+        mustChangePassword: false,
+        sessionVersion: sql`${t.users.sessionVersion} + 1`,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(t.users.id, id), STILL_WAITING))
+      .returning(),
   );
   if (!user) throw new HttpError(409, 'This person already set their password');
   return sendInvite(user, token);
@@ -230,35 +250,59 @@ async function testMessage(boss, id) {
 
 async function remove(boss, id) {
   const user = await find(boss, id);
+  const has = async (query) => (await query.limit(1)).length > 0;
   const used =
-    (await Assignment.exists({ $or: [{ employeeId: id }, { bossId: id }] })) ||
-    (await WorkMeeting.exists({
-      $or: [{ attendeeIds: id }, { organiserId: id }],
-    })) ||
-    (await ProjectMember.exists({ userId: id }));
+    (await has(
+      db
+        .select({ id: t.assignments.id })
+        .from(t.assignments)
+        .where(or(eq(t.assignments.employeeId, id), eq(t.assignments.bossId, id))),
+    )) ||
+    (await has(
+      db
+        .select({ id: t.workMeetings.id })
+        .from(t.workMeetings)
+        .where(
+          or(
+            eq(t.workMeetings.organiserId, id),
+            sql`${id}::uuid = any(${t.workMeetings.attendeeIds})`,
+          ),
+        ),
+    )) ||
+    (await has(
+      db
+        .select({ id: t.projectMembers.id })
+        .from(t.projectMembers)
+        .where(eq(t.projectMembers.userId, id)),
+    ));
   if (!isWaiting(user) || used) {
     throw new HttpError(
       409,
       'Only someone who never signed in and has no work can be removed',
     );
   }
-  await user.deleteOne();
+  await db.delete(t.users).where(eq(t.users.id, user.id));
 }
 
 /** Uses an invite once, atomically, and sets the employee's own password. */
 async function acceptInvite(token, password) {
-  const user = await User.findOneAndUpdate(
-    {
-      'invite.tokenHash': hashToken(token),
-      'invite.expiresAt': { $gt: clock.now() },
-    },
-    {
-      passwordHash: await bcrypt.hash(password, 12),
-      invite: null,
-      mustChangePassword: false,
-      $inc: { sessionVersion: 1 },
-    },
-    { returnDocument: 'after' },
+  const user = first(
+    await db
+      .update(t.users)
+      .set({
+        passwordHash: await bcrypt.hash(password, 12),
+        invite: null,
+        mustChangePassword: false,
+        sessionVersion: sql`${t.users.sessionVersion} + 1`,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          sql`${t.users.invite}->>'tokenHash' = ${hashToken(token)}`,
+          sql`(${t.users.invite}->>'expiresAt')::timestamptz > ${clock.now()}`,
+        ),
+      )
+      .returning(),
   );
   if (!user) {
     throw new HttpError(

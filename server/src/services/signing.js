@@ -1,9 +1,9 @@
 const { createHash } = require('node:crypto');
 const { z } = require('zod');
-const Project = require('../models/Project');
-const ProjectMember = require('../models/ProjectMember');
-const Signature = require('../models/Signature');
-const User = require('../models/User');
+const { and, eq, inArray, sql } = require('drizzle-orm');
+const { db, t, first, isUniqueViolation } = require('../db');
+const users = require('./users');
+const { shape } = require('./projectStore');
 const { HttpError, objectId } = require('./http');
 const { withProjectLock } = require('./projectLock');
 const projects = require('./projects');
@@ -72,19 +72,29 @@ function signingState(project, snapshot) {
 
 /** Writes the new signing state, only if we still hold the lock. */
 async function commitSigningState(project, update) {
-  const saved = await Project.findOneAndUpdate(
-    { _id: project._id, 'contentLock.token': project.contentLock.token },
-    { $set: update },
-    { returnDocument: 'after' },
+  const saved = first(
+    await db
+      .update(t.projects)
+      .set({ ...update, updatedAt: new Date() })
+      .where(
+        and(
+          eq(t.projects.id, project.id),
+          eq(t.projects.lockToken, project.contentLock.token),
+        ),
+      )
+      .returning(),
   );
   if (!saved) throw new HttpError(409, 'Project is being changed; try again');
-  return saved;
+  return shape(saved);
 }
+
+const membersOf = async (projectId) =>
+  db.select().from(t.projectMembers).where(eq(t.projectMembers.projectId, projectId));
 
 function requestSignoff(projectId) {
   return withProjectLock(projectId, ['draft'], async (project) => {
     projects.assertFutureDeadline(project);
-    const members = await ProjectMember.find({ projectId });
+    const members = await membersOf(projectId);
     const snapshot = buildSnapshot(project, members);
     return commitSigningState(project, signingState(project, snapshot));
   });
@@ -98,17 +108,17 @@ function amend(projectId, input) {
     if (changes.deadline || changes.timezone) projects.assertFutureDeadline(content);
 
     // Plan and validate the whole member list before writing anything.
-    const current = await ProjectMember.find({ projectId });
+    const current = await membersOf(projectId);
     const planned = new Map(current.map((m) => [String(m.userId), m]));
     for (const id of removeMemberIds) {
       if (!planned.delete(id)) throw new HttpError(404, 'Member not found');
     }
     const upserts = [];
     for (const { email, projectRole, mustSign } of upsertMembers) {
-      const user = await User.findOne({ email });
+      const user = await users.findByEmail(email);
       if (!user) throw new HttpError(404, `No registered user: ${email}`);
-      const member = { userId: user._id, projectRole, mustSign };
-      planned.set(String(user._id), member);
+      const member = { userId: user.id, projectRole, mustSign };
+      planned.set(String(user.id), member);
       upserts.push(member);
     }
     const members = [...planned.values()];
@@ -125,11 +135,28 @@ function amend(projectId, input) {
       ...content,
       ...signingState(project, snapshot),
     });
-    await ProjectMember.deleteMany({ projectId, userId: { $in: removeMemberIds } });
+    if (removeMemberIds.length) {
+      await db
+        .delete(t.projectMembers)
+        .where(
+          and(
+            eq(t.projectMembers.projectId, projectId),
+            inArray(t.projectMembers.userId, removeMemberIds),
+          ),
+        );
+    }
     for (const m of upserts) {
-      await ProjectMember.updateOne({ projectId, userId: m.userId }, m, {
-        upsert: true,
-      });
+      await db
+        .insert(t.projectMembers)
+        .values({ projectId, ...m })
+        .onConflictDoUpdate({
+          target: [t.projectMembers.projectId, t.projectMembers.userId],
+          set: {
+            projectRole: m.projectRole,
+            mustSign: m.mustSign,
+            updatedAt: new Date(),
+          },
+        });
     }
     await lifecycle.onAmended(saved);
     return saved;
@@ -143,7 +170,7 @@ async function sign(project, user, input, ip) {
   if (input.documentHash !== project.documentHash) {
     throw new HttpError(409, 'The document changed. Reload and review it again.');
   }
-  const userId = user._id;
+  const userId = user.id;
   if (
     !project.signingSnapshot.members.some(
       (m) => m.userId === String(userId) && m.mustSign,
@@ -154,8 +181,8 @@ async function sign(project, user, input, ip) {
   const { revision, documentHash } = project;
   let duplicate = false;
   try {
-    await Signature.create({
-      projectId: project._id,
+    await db.insert(t.signatures).values({
+      projectId: project.id,
       revision,
       userId,
       type: input.type,
@@ -165,45 +192,33 @@ async function sign(project, user, input, ip) {
       documentHash,
     });
   } catch (err) {
-    if (err.code !== 11000) throw err;
+    if (!isUniqueViolation(err)) throw err;
     // Carry on: if an earlier attempt saved the signature but stopped before
     // the update below, this finishes it. Otherwise the guard rejects it.
     duplicate = true;
   }
 
   // One atomic step: remove this signer and, if none remain, lock the project.
-  const updated = await Project.findOneAndUpdate(
-    {
-      _id: project._id,
-      status: 'pending_signatures',
-      revision,
-      documentHash,
-      pendingSignerIds: userId,
-    },
-    [
-      {
-        $set: {
-          pendingSignerIds: {
-            $filter: { input: '$pendingSignerIds', cond: { $ne: ['$$this', userId] } },
-          },
-        },
-      },
-      {
-        $set: {
-          status: {
-            $cond: [
-              { $eq: [{ $size: '$pendingSignerIds' }, 0] },
-              'active',
-              'pending_signatures',
-            ],
-          },
-          activatedAt: {
-            $cond: [{ $eq: [{ $size: '$pendingSignerIds' }, 0] }, clock.now(), null],
-          },
-        },
-      },
-    ],
-    { returnDocument: 'after', updatePipeline: true },
+  const remaining = sql`array_remove(${t.projects.pendingSignerIds}, ${userId}::uuid)`;
+  const updated = first(
+    await db
+      .update(t.projects)
+      .set({
+        pendingSignerIds: remaining,
+        status: sql`case when cardinality(${remaining}) = 0 then 'active' else 'pending_signatures' end`,
+        activatedAt: sql`case when cardinality(${remaining}) = 0 then ${clock.now()}::timestamptz else null end`,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(t.projects.id, project.id),
+          eq(t.projects.status, 'pending_signatures'),
+          eq(t.projects.revision, revision),
+          eq(t.projects.documentHash, documentHash),
+          sql`${userId}::uuid = any(${t.projects.pendingSignerIds})`,
+        ),
+      )
+      .returning(),
   );
   if (!updated) {
     throw new HttpError(
@@ -211,12 +226,12 @@ async function sign(project, user, input, ip) {
       duplicate ? 'You have already signed' : 'The document changed. Reload it.',
     );
   }
-  await audit.record(userId, 'signature.sign', project._id);
+  await audit.record(userId, 'signature.sign', project.id);
   if (updated.status === 'active') {
-    await audit.record(userId, 'project.lock', project._id);
-    await lifecycle.onActivated(updated._id);
+    await audit.record(userId, 'project.lock', project.id);
+    await lifecycle.onActivated(updated.id);
   }
-  return updated;
+  return shape(updated);
 }
 
 module.exports = {

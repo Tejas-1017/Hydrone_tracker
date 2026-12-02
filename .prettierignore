@@ -5,3 +5,4 @@ coverage
 server/local-data
 package-lock.json
 build.md
+server/drizzle

@@ -1,8 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const { z } = require('zod');
-const Meeting = require('../models/Meeting');
-const Project = require('../models/Project');
-const MeetingReport = require('../models/MeetingReport');
+const { and, eq, gt, isNull, lt, lte, or } = require('drizzle-orm');
+const { db, t, first, withIds } = require('../db');
 const llmClient = require('./llmClient');
 const { buildReportInput } = require('./reportInput');
 const { HttpError } = require('./http');
@@ -73,57 +72,65 @@ async function generateJson(input) {
 async function claim(meeting, replaceDraft) {
   const claimToken = randomUUID();
   const claimedAt = new Date();
-  try {
-    await MeetingReport.create({
+  const inserted = await db
+    .insert(t.meetingReports)
+    .values({
       projectId: meeting.projectId,
-      meetingId: meeting._id,
+      meetingId: meeting.id,
       status: 'generating',
       claimToken,
       claimedAt,
-    });
-    return claimToken;
-  } catch (err) {
-    if (err.code !== 11000) throw err;
-  }
+    })
+    .onConflictDoNothing()
+    .returning({ id: t.meetingReports.id });
+  if (inserted.length) return claimToken;
   // A claim left by a crashed run can be taken over.
-  const takeable = [
-    {
-      status: 'generating',
-      claimedAt: { $lt: new Date(claimedAt.getTime() - STALE_CLAIM_MS) },
-    },
-    ...(replaceDraft ? [{ status: 'draft' }] : []),
-  ];
-  const taken = await MeetingReport.findOneAndUpdate(
-    { meetingId: meeting._id, $or: takeable },
-    { status: 'generating', claimToken, claimedAt },
+  const stale = and(
+    eq(t.meetingReports.status, 'generating'),
+    lt(t.meetingReports.claimedAt, new Date(claimedAt.getTime() - STALE_CLAIM_MS)),
   );
-  return taken ? claimToken : null;
+  const takeable = replaceDraft ? or(stale, eq(t.meetingReports.status, 'draft')) : stale;
+  const taken = await db
+    .update(t.meetingReports)
+    .set({ status: 'generating', claimToken, claimedAt, updatedAt: new Date() })
+    .where(and(eq(t.meetingReports.meetingId, meeting.id), takeable))
+    .returning({ id: t.meetingReports.id });
+  return taken.length ? claimToken : null;
 }
 
 /** Returns the new draft, or null if another report or run already owns it. */
 async function generateReport(meeting, { replaceDraft = false } = {}) {
   const claimToken = await claim(meeting, replaceDraft);
   if (!claimToken) return null;
-  const mine = { meetingId: meeting._id, claimToken, status: 'generating' };
+  const mine = and(
+    eq(t.meetingReports.meetingId, meeting.id),
+    eq(t.meetingReports.claimToken, claimToken),
+    eq(t.meetingReports.status, 'generating'),
+  );
   try {
-    const input = await buildReportInput(meeting._id);
+    const input = await buildReportInput(meeting.id);
     const { data, model } = await generateJson(input);
-    return await MeetingReport.findOneAndUpdate(
-      mine,
-      {
-        status: 'draft',
-        generatedJson: data,
-        inputJson: input,
-        model,
-        promptVersion: PROMPT_VERSION,
-        editedBy: null,
-      },
-      { returnDocument: 'after' },
+    return first(
+      await db
+        .update(t.meetingReports)
+        .set({
+          status: 'draft',
+          generatedJson: data,
+          inputJson: input,
+          model,
+          promptVersion: PROMPT_VERSION,
+          editedBy: null,
+          updatedAt: new Date(),
+        })
+        .where(mine)
+        .returning(),
     );
   } catch (err) {
     // Release the claim: keep an earlier draft, remove an empty placeholder.
-    await MeetingReport.deleteOne({ ...mine, generatedJson: null });
-    await MeetingReport.updateOne(mine, { status: 'draft' });
+    await db
+      .delete(t.meetingReports)
+      .where(and(mine, isNull(t.meetingReports.generatedJson)));
+    await db.update(t.meetingReports).set({ status: 'draft' }).where(mine);
     throw err;
   }
 }
@@ -131,17 +138,29 @@ async function generateReport(meeting, { replaceDraft = false } = {}) {
 /** Cron: draft reports for meetings within 24h. Existing reports are skipped. */
 async function generateDueReports() {
   const now = clock.now();
-  const due = await Meeting.find({
-    status: 'scheduled',
-    scheduledAt: { $gt: now, $lte: new Date(now.getTime() + DAY_MS) },
-  });
+  const due = withIds(
+    await db
+      .select()
+      .from(t.meetings)
+      .where(
+        and(
+          eq(t.meetings.status, 'scheduled'),
+          gt(t.meetings.scheduledAt, now),
+          lte(t.meetings.scheduledAt, new Date(now.getTime() + DAY_MS)),
+        ),
+      ),
+  );
   let created = 0;
   for (const meeting of due) {
-    if (!(await Project.exists({ _id: meeting.projectId, status: 'active' }))) continue;
+    const [active] = await db
+      .select({ id: t.projects.id })
+      .from(t.projects)
+      .where(and(eq(t.projects.id, meeting.projectId), eq(t.projects.status, 'active')));
+    if (!active) continue;
     try {
       if (await generateReport(meeting)) created += 1;
     } catch (err) {
-      console.error(`Report for meeting ${meeting._id} failed:`, err.message);
+      console.error(`Report for meeting ${meeting.id} failed:`, err.message);
     }
   }
   return created;

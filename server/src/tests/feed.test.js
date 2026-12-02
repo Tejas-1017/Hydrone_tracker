@@ -1,6 +1,6 @@
 const { createApp } = require('../app');
-const Meeting = require('../models/Meeting');
-const MeetingReport = require('../models/MeetingReport');
+const { asc } = require('drizzle-orm');
+const { db, t } = require('../db');
 const clock = require('../services/clock');
 const { useDb, makeProject, makeUser } = require('./helpers');
 
@@ -51,12 +51,13 @@ describe('project feed', () => {
 
   it('mentions a draft report only to the lead', async () => {
     const { lead, member, approver, url, id } = await setup();
-    const meeting = await Meeting.findOne().sort({ scheduledAt: 1 });
-    await MeetingReport.create({
-      projectId: id,
-      meetingId: meeting._id,
-      status: 'draft',
-    });
+    const [meeting] = await db
+      .select()
+      .from(t.meetings)
+      .orderBy(asc(t.meetings.scheduledAt));
+    await db
+      .insert(t.meetingReports)
+      .values({ projectId: id, meetingId: meeting.id, status: 'draft' });
     const reports = async (user) =>
       (await feed(user, url)).filter((i) => i.type === 'report');
     expect(await reports(lead)).toHaveLength(1);
