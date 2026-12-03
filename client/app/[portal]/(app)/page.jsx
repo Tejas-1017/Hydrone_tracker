@@ -69,7 +69,7 @@ export default function Work() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Work</h1>
-          <p className="mt-1 text-base text-brand-6/80">
+          <p className="mt-1 text-base text-brand-6">
             {canAssign
               ? 'Work you gave out. Every promise is signed and saved.'
               : 'Work given to you. Sign it, then add updates as you go.'}
@@ -97,7 +97,7 @@ export default function Work() {
             aria-pressed={filter === key}
             onClick={() => setChosen(key)}
             className={cn(
-              'rounded-2xl border border-line bg-surface p-4 text-left transition hover:-translate-y-0.5 hover:border-brand-4/40',
+              'stat-tile rounded-2xl border border-line bg-surface p-4 text-left transition hover:-translate-y-0.5 hover:border-brand-4/40',
               filter === key && 'border-ocean-cyan/50 bg-ocean-cyan/[0.07]',
             )}
           >
@@ -109,16 +109,14 @@ export default function Work() {
             >
               <CountUp value={count(test)} />
             </span>
-            <span className="mt-1 block text-sm font-medium text-brand-6/80">
-              {label}
-            </span>
+            <span className="mt-1 block text-sm font-medium text-brand-6">{label}</span>
           </button>
         ))}
       </div>
 
       <div className="space-y-2">
         {shown.length === 0 && (
-          <p className="flex items-center justify-center gap-3 rounded-2xl border border-dashed border-edge bg-surface-2/60 p-10 text-base text-brand-6/80">
+          <p className="flex items-center justify-center gap-3 rounded-2xl border border-dashed border-edge bg-surface-2/60 p-10 text-base text-brand-6">
             <CircleCheck className="size-6 text-brand-5" /> Nothing here.
           </p>
         )}

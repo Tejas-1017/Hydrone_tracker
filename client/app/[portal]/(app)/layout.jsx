@@ -1,13 +1,17 @@
 'use client';
 
+import { InfoTip } from '@/components/info-tip';
 import { usePortalRouter } from '@/components/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Menu } from 'lucide-react';
 import { LogoMark } from '@/components/brand/logo';
+import { Clock } from '@/components/clock';
 import { ChangePassword } from '@/components/change-password';
 import { BrandLoader } from '@/components/brand/loader';
+import { SectionMark } from '@/components/section-mark';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { Reminders } from '@/components/reminders';
 import { Loading } from '@/components/shared';
 import { Sidebar } from '@/components/sidebar';
 import { Button } from '@/components/ui/button';
@@ -120,11 +124,13 @@ export default function AppLayout({ children }) {
         <ThemeToggle className="absolute top-4 right-5" />
         <div className="w-full max-w-md space-y-5 rounded-3xl bg-surface p-8 ring-1 ring-edge backdrop-blur-xl">
           <LogoMark className="size-12" />
-          <h1 className="text-3xl font-bold tracking-tight">Choose your own password</h1>
-          <p className="text-muted-foreground">
-            You signed in with a temporary password. Choose one that only you know. Until
-            then nothing else opens.
-          </p>
+          <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
+            Choose your own password
+            <InfoTip>
+              You signed in with a temporary password. Choose one that only you know.
+              Until then nothing else opens.
+            </InfoTip>
+          </h1>
           <ChangePassword
             currentLabel="Temporary password"
             onDone={() => window.location.assign(`/${portal}`)}
@@ -157,7 +163,8 @@ export default function AppLayout({ children }) {
   }
 
   // A project channel fills the whole area and scrolls its own parts.
-  const isChannel = /^\/projects\/[^/]+$/.test(pathname);
+  // Project setup does the same.
+  const isChannel = pathname === '/new' || /^\/projects\/[^/]+$/.test(pathname);
 
   return (
     <AuthContext.Provider value={{ user }}>
@@ -171,10 +178,11 @@ export default function AppLayout({ children }) {
           refresh,
         }}
       >
-        <div className="relative flex h-dvh overflow-hidden bg-background">
+        <Reminders />
+        <div className="backdrop relative flex h-dvh overflow-hidden">
           <div
             className={cn(
-              'fixed inset-y-0 left-0 z-40 w-60 shrink-0 md:static md:block',
+              'fixed inset-y-0 left-0 z-40 w-[256px] shrink-0 md:static md:block',
               menuOpen ? 'block' : 'hidden',
             )}
           >
@@ -190,7 +198,7 @@ export default function AppLayout({ children }) {
           )}
           <div className="relative flex min-w-0 flex-1 flex-col">
             {/* A slim bar that is on every page: menu button on phones, theme switch always. */}
-            <div className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-sidebar/70 px-4 backdrop-blur-xl">
+            <div className="relative flex h-14 shrink-0 items-center gap-3 border-b border-line bg-sidebar/70 px-[24px] backdrop-blur-xl">
               <Button
                 variant="outline"
                 size="sm"
@@ -200,15 +208,15 @@ export default function AppLayout({ children }) {
                 <Menu /> Menu
               </Button>
               <LogoMark className="size-7 md:hidden" />
+              <Clock />
+              <SectionMark admin={portal === 'boss'} className="max-md:hidden" />
               <ThemeToggle className="ml-auto" />
             </div>
             <main key={pathname} className="min-h-0 flex-1 overflow-y-auto">
               {isChannel ? (
                 children
               ) : (
-                <div className="stagger mx-auto max-w-6xl space-y-6 p-5 sm:p-8">
-                  {children}
-                </div>
+                <div className="stagger w-full space-y-4 p-[24px]">{children}</div>
               )}
             </main>
           </div>

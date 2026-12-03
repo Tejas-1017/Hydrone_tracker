@@ -58,9 +58,9 @@ export function Roadmap({ status }) {
                 <span
                   className={cn(
                     'grid size-8 shrink-0 place-items-center rounded-full transition-colors duration-500',
-                    done && 'bg-ocean-cyan text-[#04121c]',
+                    done && 'bg-ocean-cyan text-primary-foreground',
                     now && 'bg-ocean-cyan/15 text-ice-1 ring-2 ring-ocean-cyan',
-                    !done && !now && 'bg-surface-3 text-brand-6/50',
+                    !done && !now && 'bg-surface-3 text-brand-6',
                   )}
                 >
                   {done ? <Check className="size-4" /> : <Icon className="size-4" />}
@@ -68,7 +68,7 @@ export function Roadmap({ status }) {
                 <span
                   className={cn(
                     'text-sm font-semibold whitespace-nowrap',
-                    now ? 'text-foreground' : done ? 'text-brand-6' : 'text-brand-6/50',
+                    now ? 'text-foreground' : done ? 'text-brand-6' : 'text-brand-6',
                   )}
                 >
                   {title}
@@ -89,7 +89,7 @@ export function Roadmap({ status }) {
         })}
       </ol>
       {current < 3 && (
-        <p className="max-w-md text-sm text-brand-6/80">
+        <p className="max-w-md text-sm text-brand-6">
           <strong className="font-semibold text-foreground">Now: </strong>
           {NOW_TEXT[current]}
         </p>
@@ -112,7 +112,7 @@ function daysLeft(deadline) {
 function Fact({ icon: Icon, label, value, sub, children }) {
   return (
     <div className="rounded-xl border border-line bg-surface px-4 py-3 transition-colors duration-300 hover:border-edge">
-      <div className="flex items-center gap-2 text-[11px] font-semibold tracking-wider text-brand-6/60 uppercase">
+      <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-brand-6 uppercase">
         <Icon className="size-3.5 text-brand-5" />
         {label}
       </div>
@@ -120,7 +120,7 @@ function Fact({ icon: Icon, label, value, sub, children }) {
         {value}
       </p>
       {children}
-      {sub && <p className="mt-0.5 truncate text-[13px] text-brand-6/70">{sub}</p>}
+      {sub && <p className="mt-0.5 truncate text-[13px] text-brand-6">{sub}</p>}
     </div>
   );
 }

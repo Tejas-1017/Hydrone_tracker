@@ -1,5 +1,7 @@
 'use client';
 
+import { ErrorNote } from '@/components/shared';
+import { checkForm } from '@/lib/validate';
 import { useEffect, useId, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -40,7 +42,7 @@ function Input({ icon: Icon, trailing, className, ...props }) {
         {...props}
         className={cn(
           'h-[52px] w-full rounded-2xl border border-edge bg-surface-input pr-12 pl-12 text-base text-foreground transition outline-none',
-          'hover:border-edge placeholder:text-brand-6/60',
+          'hover:border-edge placeholder:text-brand-6',
           'focus:border-brand-4/70 focus:bg-surface-2 focus:ring-4 focus:ring-brand-3/15',
           className,
         )}
@@ -92,13 +94,14 @@ export function AuthPage() {
 
   const submit = (event) => {
     event.preventDefault();
+    if (!checkForm(event.currentTarget)) return;
     signIn(Object.fromEntries(new FormData(event.currentTarget)));
   };
 
   const index = ROLES.findIndex((r) => r.key === portal);
 
   return (
-    <main className="relative h-dvh w-full overflow-hidden bg-background text-foreground">
+    <main className="backdrop relative h-dvh w-full overflow-hidden text-foreground">
       {leaving && <BrandLoader overlay message="Signing you in" />}
       <ThemeToggle className="absolute top-4 right-5 z-20" />
       {/* Background: plain, with a faint dot grid. */}
@@ -111,19 +114,11 @@ export function AuthPage() {
             maskImage: 'radial-gradient(65% 65% at 35% 50%, black, transparent)',
           }}
         />
-        {/* Darkens the edges */}
-        <div
-          className="absolute inset-0 hidden dark:block"
-          style={{
-            background:
-              'radial-gradient(120% 90% at 50% 40%, transparent 40%, rgba(0,0,0,0.55))',
-          }}
-        />
       </div>
 
-      <div className="relative mx-auto grid h-full w-full max-w-[1400px] grid-cols-1 lg:grid-cols-[1.08fr_1fr]">
+      <div className="relative grid h-full w-full grid-cols-1 lg:grid-cols-[1.25fr_1fr]">
         {/* Left: brand and artwork */}
-        <section className="hidden min-h-0 flex-col px-12 py-9 lg:flex">
+        <section className="hidden min-h-0 flex-col px-8 pt-7 pb-10 lg:flex">
           <Logo markClassName="size-11" nameClassName="text-xl" />
 
           <h2
@@ -132,14 +127,12 @@ export function AuthPage() {
           >
             Assign it. Sign it.
             <br />
-            <span className="bg-gradient-to-r from-brand-4 via-brand-5 to-brand-6 bg-clip-text text-transparent">
-              Deliver it.
-            </span>
+            <span className="text-brand-5">Deliver it.</span>
           </h2>
 
           {/* The artwork fills whatever height is left. */}
           {/* Still and unfiltered, so the lines stay sharp. */}
-          <div className="relative mt-3 mb-6 min-h-0 flex-1">
+          <div className="relative mt-2 min-h-0 flex-1">
             {/* One drawing per theme: light lines on dark, dark lines on light. */}
             <img
               src="/hero-illustration.png"
@@ -147,7 +140,7 @@ export function AuthPage() {
               draggable={false}
               decoding="async"
               loading="lazy"
-              className="absolute inset-0 hidden h-full w-full object-contain dark:block"
+              className="absolute inset-0 m-auto hidden h-[84%] w-[84%] object-contain dark:block"
             />
             <img
               src="/hero-illustration-light.png"
@@ -155,7 +148,7 @@ export function AuthPage() {
               draggable={false}
               decoding="async"
               loading="lazy"
-              className="absolute inset-0 h-full w-full object-contain dark:hidden"
+              className="absolute inset-0 m-auto h-[84%] w-[84%] object-contain dark:hidden"
             />
           </div>
         </section>
@@ -175,7 +168,7 @@ export function AuthPage() {
                 <h1 className="text-[clamp(1.9rem,4.4vh,2.5rem)] font-bold tracking-tight">
                   Welcome back
                 </h1>
-                <p className="mt-1.5 text-base text-brand-6/80">Sign in to continue</p>
+                <p className="mt-1.5 text-base text-brand-6">Sign in to continue</p>
               </div>
 
               {/* Section selector */}
@@ -198,8 +191,8 @@ export function AuthPage() {
                     className={cn(
                       'relative z-10 flex h-12 items-center justify-center gap-2 rounded-xl text-base font-semibold transition-colors',
                       portal === key
-                        ? 'text-[#04121c]'
-                        : 'text-brand-6/80 hover:text-foreground',
+                        ? 'text-primary-foreground'
+                        : 'text-brand-6 hover:text-foreground',
                     )}
                   >
                     <Icon className="size-[18px]" />
@@ -211,6 +204,7 @@ export function AuthPage() {
               <form
                 key={portal}
                 onSubmit={submit}
+                noValidate
                 className="relative mt-[clamp(1rem,3vh,1.75rem)] space-y-4"
               >
                 <Input
@@ -233,26 +227,19 @@ export function AuthPage() {
                       type="button"
                       onClick={() => setShow((v) => !v)}
                       aria-label={show ? 'Hide password' : 'Show password'}
-                      className="absolute top-1/2 right-3 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-brand-6/80 transition hover:bg-hover hover:text-foreground"
+                      className="absolute top-1/2 right-3 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-brand-6 transition hover:bg-hover hover:text-foreground"
                     >
                       {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
                     </button>
                   }
                 />
 
-                {error && (
-                  <p
-                    role="alert"
-                    className="rounded-xl border border-brand-6/30 bg-hover px-3.5 py-2.5 text-[15px] text-brand-6"
-                  >
-                    {error}
-                  </p>
-                )}
+                <ErrorNote error={error} />
 
                 <button
                   type="submit"
                   disabled={busy}
-                  className="group relative flex h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-ocean-cyan text-base font-semibold text-[#04121c] transition hover:bg-ocean-hover active:scale-[0.99] disabled:opacity-70"
+                  className="group relative flex h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-ocean-cyan text-base font-semibold text-primary-foreground transition hover:bg-ocean-hover active:scale-[0.99] disabled:opacity-70"
                 >
                   {busy ? (
                     <Loader2 className="size-5 animate-spin" />
@@ -282,7 +269,7 @@ export function AuthPage() {
         </section>
       </div>
 
-      <p className="pointer-events-none absolute inset-x-0 bottom-3 hidden text-center text-xs text-brand-6/60 lg:block">
+      <p className="pointer-events-none absolute inset-x-0 bottom-3 hidden text-center text-xs text-brand-6 lg:block">
         Hydrone Project Tracker © 2026
       </p>
     </main>

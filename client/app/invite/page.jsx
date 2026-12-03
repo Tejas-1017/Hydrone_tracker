@@ -1,14 +1,9 @@
 'use client';
 
+import { InfoTip } from '@/components/info-tip';
 import { useRouter } from 'next/navigation';
 import { Field, Form } from '@/components/shared';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { api } from '@/lib/api';
 
 export default function Invite() {
@@ -30,11 +25,13 @@ export default function Invite() {
     <main className="mx-auto max-w-md px-4 py-12">
       <Card>
         <CardHeader>
-          <CardTitle>Set your password</CardTitle>
-          <CardDescription>
-            Choose a password only you know. Do not share it, not even with your admin:
-            your signature depends on it.
-          </CardDescription>
+          <CardTitle className="flex items-center gap-2">
+            Set your password
+            <InfoTip>
+              Choose a password only you know. Do not share it, not even with your admin:
+              your signature depends on it.
+            </InfoTip>
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <Form onSubmit={save} submitLabel="Save and sign in">

@@ -55,6 +55,6 @@ function UserList() {
 export default function Admin() {
   const { user } = useAuth();
   if (user.globalRole !== 'admin')
-    return <ErrorNote error="Only admins can open this page." />;
+    return <ErrorNote inline error="Only admins can open this page." />;
   return <UserList />;
 }

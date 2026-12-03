@@ -56,7 +56,7 @@ export function BrandLoader({ message = 'Loading your workspace', overlay = fals
         </div>
 
         <p
-          className="mt-4 text-sm text-brand-6/80"
+          className="mt-4 text-sm text-brand-6"
           style={{ animation: 'rise-in 0.7s cubic-bezier(0.2,0.7,0.2,1) 0.25s both' }}
         >
           {message}

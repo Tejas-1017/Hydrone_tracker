@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/info-tip';
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { MeetingCard } from '@/components/meeting-card';
@@ -142,11 +143,13 @@ export default function Meetings() {
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Meetings</h1>
-          <p className="text-muted-foreground">
-            Reminders go to everyone invited, and the organiser, 24 hours and 1 hour
-            before.
-          </p>
+          <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
+            Meetings
+            <InfoTip>
+              Reminders go to everyone invited, and the organiser, 24 hours and 1 hour
+              before.
+            </InfoTip>
+          </h1>
         </div>
         {canSchedule && (
           <Button onClick={() => setEditing(editing === 'new' ? null : 'new')}>

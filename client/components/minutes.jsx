@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/info-tip';
 import { useState } from 'react';
 import { Field, Form, Loading, splitLines, useLoad } from '@/components/shared';
 import { assignable } from '@/components/tasks';
@@ -122,10 +123,10 @@ export function Minutes({ base, meeting, canWrite, members, onChange }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Write the minutes</CardTitle>
-        <CardDescription>
-          Check carefully: after you submit, the minutes are locked.
-        </CardDescription>
+        <CardTitle className="flex items-center gap-2">
+          Write the minutes
+          <InfoTip>Check carefully: after you submit, the minutes are locked.</InfoTip>
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <Form onSubmit={submit} submitLabel="Submit and lock" success="Minutes locked">

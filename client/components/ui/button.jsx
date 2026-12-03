@@ -8,7 +8,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-ocean-cyan text-[#04121c] hover:bg-ocean-hover',
+        default: 'bg-ocean-cyan text-primary-foreground hover:bg-ocean-hover',
         outline:
           'border-line bg-surface-2 text-foreground hover:border-edge hover:bg-surface-3 aria-expanded:bg-surface-3',
         secondary: 'bg-surface-3 text-ice-1 hover:bg-surface-3/70',

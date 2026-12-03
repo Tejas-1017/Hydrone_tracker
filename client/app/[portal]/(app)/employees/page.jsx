@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/info-tip';
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -15,19 +16,51 @@ import {
 } from '@/components/shared';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { cn } from '@/lib/utils';
+import { DESIGNATIONS, TEAMS, teamName } from '@/lib/labels';
+
+// Form fields sit side by side instead of one long column.
+const FORM_GRID = 'grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3';
 
 const readDetails = (form) => ({
   name: form.name,
   phone: form.phone.replace(/[\s-]/g, ''),
   whatsappOptIn: form.whatsappOptIn === 'on',
+  team: form.team ?? '',
+  designation: form.designation ?? '',
 });
 
 function DetailFields({ values = {} }) {
   return (
     <>
       <Field label="Name" name="name" defaultValue={values.name} required />
+      <Field
+        label="Team"
+        name="team"
+        options={TEAMS}
+        placeholder="Choose a team"
+        defaultValue={values.team || undefined}
+        required
+      />
+      <Field
+        label="Designation"
+        name="designation"
+        options={[...new Set([...DESIGNATIONS, values.designation].filter(Boolean))].map(
+          (d) => [d, d],
+        )}
+        placeholder="Choose a designation"
+        defaultValue={values.designation || undefined}
+        required
+      />
       <Field
         label="Phone number (for WhatsApp)"
         name="phone"
@@ -123,8 +156,12 @@ function Invitation({ invitation }) {
   );
 }
 
+const statusOf = (e) =>
+  e.temporary ? 'Temporary password' : e.waiting ? 'Invite pending' : 'Active';
+
+/** A compact card in a team column; clicking it opens details and actions. */
 function EmployeeRow({ employee, onChange, onInvitation }) {
-  const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState(false);
   const [setting, setSetting] = useState(false);
   const action = useAction();
   const base = `/employees/${employee.id}`;
@@ -142,78 +179,91 @@ function EmployeeRow({ employee, onChange, onInvitation }) {
     });
 
   return (
-    <div className="space-y-2 rounded-lg border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-semibold">{employee.name}</p>
-        <Status
-          label={
-            employee.temporary
-              ? 'Temporary password, not changed yet'
-              : employee.waiting
-                ? 'Has not set a password yet'
-                : 'Active'
-          }
-          tone={employee.waiting ? 'warn' : 'good'}
-        />
-      </div>
-      <p className="text-sm text-muted-foreground">
-        {employee.email} · {employee.phone || 'no phone number'} · WhatsApp{' '}
-        {employee.whatsappOptIn ? 'on' : 'off'}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" onClick={() => setEditing(!editing)}>
-          {editing ? 'Close' : 'Edit'}
-        </Button>
-        <Confirm
-          trigger={
-            <Button size="sm" variant="outline" disabled={action.busy}>
-              Send test message
-            </Button>
-          }
-          title={`Send a real test message to ${employee.name}?`}
-          description="It goes by email and WhatsApp, where these are set up and agreed."
-          confirmLabel="Send"
-          onConfirm={test}
-        />
-        {employee.waiting && (
-          <>
-            <Button size="sm" variant="outline" onClick={() => setSetting(!setting)}>
-              {setting ? 'Close password' : 'Set temporary password'}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={action.busy}
-              onClick={() =>
-                action.run(async () => {
-                  const data = await api(`${base}/invite`, { method: 'POST' });
-                  onInvitation(data.invitation);
-                })
-              }
-            >
-              New invitation
-            </Button>
-            <Confirm
-              trigger={
-                <Button size="sm" variant="outline" disabled={action.busy}>
-                  Remove
-                </Button>
-              }
-              title={`Remove ${employee.name}?`}
-              description="Possible only if they have no work, meetings or projects."
-              confirmLabel="Remove"
-              onConfirm={() =>
-                action.run(async () => {
-                  await api(base, { method: 'DELETE' });
-                  await onChange();
-                }, 'Removed')
-              }
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          className="w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-left transition duration-200 animate-in fade-in slide-in-from-bottom-2 hover:-translate-y-0.5 hover:border-brand-4/50 hover:bg-hover active:scale-[0.98]"
+        >
+          <span className="flex items-center justify-between gap-2">
+            <span className="truncate text-sm font-semibold">{employee.name}</span>
+            <span
+              title={statusOf(employee)}
+              className={cn(
+                'size-2 shrink-0 rounded-full',
+                employee.waiting ? 'bg-brand-6/50' : 'bg-ocean-cyan',
+              )}
             />
-          </>
-        )}
-      </div>
-      {setting && employee.waiting && (
-        <div className="rounded-lg bg-surface-2 p-3">
+          </span>
+          <span className="block truncate text-xs text-brand-5">
+            {employee.designation || 'No designation'}
+          </span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {employee.email}
+          </span>
+        </button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{employee.name}</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <Status label={statusOf(employee)} tone={employee.waiting ? 'warn' : 'good'} />
+          {employee.email} · {employee.phone || 'no phone'} · WhatsApp{' '}
+          {employee.whatsappOptIn ? 'on' : 'off'}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Confirm
+            trigger={
+              <Button size="sm" variant="outline" disabled={action.busy}>
+                Send test message
+              </Button>
+            }
+            title={`Send a real test message to ${employee.name}?`}
+            description="It goes by email and WhatsApp, where these are set up and agreed."
+            confirmLabel="Send"
+            onConfirm={test}
+          />
+          {employee.waiting && (
+            <>
+              <Button size="sm" variant="outline" onClick={() => setSetting(!setting)}>
+                {setting ? 'Close password' : 'Set temporary password'}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={action.busy}
+                onClick={() =>
+                  action.run(async () => {
+                    const data = await api(`${base}/invite`, { method: 'POST' });
+                    setOpen(false);
+                    onInvitation(data.invitation);
+                    toast.success('Invitation created');
+                  })
+                }
+              >
+                New invitation
+              </Button>
+              <Confirm
+                trigger={
+                  <Button size="sm" variant="outline" disabled={action.busy}>
+                    Remove
+                  </Button>
+                }
+                title={`Remove ${employee.name}?`}
+                description="Possible only if they have no work, meetings or projects."
+                confirmLabel="Remove"
+                onConfirm={() =>
+                  action.run(async () => {
+                    await api(base, { method: 'DELETE' });
+                    await onChange();
+                  }, 'Removed')
+                }
+              />
+            </>
+          )}
+        </div>
+        {setting && employee.waiting && (
           <Form
             onSubmit={async (form) => {
               await api(`${base}/temporary-password`, {
@@ -228,24 +278,22 @@ function EmployeeRow({ employee, onChange, onInvitation }) {
           >
             <TemporaryPasswordField required />
           </Form>
-        </div>
-      )}
-      {editing && (
-        <div className="rounded-lg bg-surface-2 p-3">
-          <Form
-            onSubmit={async (form) => {
-              await api(base, { method: 'PATCH', body: readDetails(form) });
-              setEditing(false);
-              await onChange();
-            }}
-            submitLabel="Save"
-            success="Saved"
-          >
+        )}
+        <Form
+          onSubmit={async (form) => {
+            await api(base, { method: 'PATCH', body: readDetails(form) });
+            setOpen(false);
+            await onChange();
+          }}
+          submitLabel="Save"
+          success="Saved"
+        >
+          <div className="grid items-start gap-4 sm:grid-cols-2">
             <DetailFields values={employee} />
-          </Form>
-        </div>
-      )}
-    </div>
+          </div>
+        </Form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -306,6 +354,47 @@ function WhatsAppStatus() {
   );
 }
 
+// People added before teams existed, or who signed up themselves.
+const NO_TEAM = ['none', 'No team yet'];
+
+/** One column per team, side by side; people stack downwards and scroll. */
+function TeamTable({ employees, renderRow }) {
+  const membersOf = (key) =>
+    employees.filter((e) => (teamName(e.team) ? e.team : NO_TEAM[0]) === key);
+  const sections = membersOf(NO_TEAM[0]).length ? [...TEAMS, NO_TEAM] : TEAMS;
+
+  return (
+    <div
+      className="stagger grid min-h-0 flex-1 gap-3"
+      style={{ gridTemplateColumns: `repeat(${sections.length}, minmax(180px, 1fr))` }}
+    >
+      {sections.map(([key, name]) => {
+        const members = membersOf(key);
+        return (
+          <section
+            key={key}
+            className="flex min-h-0 flex-col rounded-xl border border-line bg-surface"
+          >
+            <h2 className="flex items-center justify-between border-b border-line px-3 py-2 text-sm font-bold text-ice-1">
+              {name}
+              <span className="rounded-md bg-surface-3 px-1.5 text-xs font-semibold text-muted-foreground">
+                {members.length}
+              </span>
+            </h2>
+            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
+              {members.length === 0 ? (
+                <p className="px-1 py-2 text-xs text-muted-foreground">Nobody yet</p>
+              ) : (
+                members.map(renderRow)
+              )}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 function Directory() {
   const { data, error, reload } = useLoad(() => api('/employees'), []);
   const [adding, setAdding] = useState(false);
@@ -313,13 +402,15 @@ function Directory() {
   if (!data) return <Loading error={error} />;
 
   return (
-    <>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="flex h-[calc(100dvh-104px)] flex-col gap-3 overflow-x-auto">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Employees</h1>
-          <p className="text-muted-foreground">
-            Their email and phone are used for work and meeting messages.
-          </p>
+          <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight">
+            Employees
+            <InfoTip>
+              Their email and phone are used for work and meeting messages.
+            </InfoTip>
+          </h1>
         </div>
         <Button
           onClick={() => {
@@ -351,29 +442,33 @@ function Directory() {
             submitLabel="Add employee"
             success="Employee added"
           >
-            <Field label="Email" name="email" type="email" required />
-            <DetailFields />
-            <TemporaryPasswordField />
+            <div className={FORM_GRID}>
+              <Field label="Email" name="email" type="email" required />
+              <DetailFields />
+              <TemporaryPasswordField />
+            </div>
           </Form>
         </div>
       )}
-      {data.employees.length === 0 && <p className="text-sm">No employees yet.</p>}
-      {data.employees.map((e) => (
-        <EmployeeRow
-          key={`${e.id}:${e.name}:${e.phone}:${e.whatsappOptIn}`}
-          employee={e}
-          onChange={reload}
-          onInvitation={setInvitation}
-        />
-      ))}
-    </>
+      <TeamTable
+        employees={data.employees}
+        renderRow={(e) => (
+          <EmployeeRow
+            key={`${e.id}:${e.name}:${e.phone}:${e.whatsappOptIn}:${e.team}:${e.designation}`}
+            employee={e}
+            onChange={reload}
+            onInvitation={setInvitation}
+          />
+        )}
+      />
+    </div>
   );
 }
 
 export default function Employees() {
   const { user } = useAuth();
   if (user.globalRole !== 'admin' && !user.canAssignWork) {
-    return <ErrorNote error="Only an admin can open this page." />;
+    return <ErrorNote inline error="Only an admin can open this page." />;
   }
   return <Directory />;
 }

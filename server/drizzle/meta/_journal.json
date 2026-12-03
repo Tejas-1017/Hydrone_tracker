@@ -15,6 +15,13 @@
       "when": 1796224170799,
       "tag": "0001_rls_and_minutes_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796302990566,
+      "tag": "0002_employee_teams",
+      "breakpoints": true
     }
   ]
 }

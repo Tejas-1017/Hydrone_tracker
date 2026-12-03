@@ -92,7 +92,13 @@ router.get('/', async (req, res) => {
 
 router.get('/people', requireBossPermission, async (req, res) => {
   const everyone = await db
-    .select({ id: t.users.id, name: t.users.name, email: t.users.email })
+    .select({
+      id: t.users.id,
+      name: t.users.name,
+      email: t.users.email,
+      team: t.users.team,
+      designation: t.users.designation,
+    })
     .from(t.users)
     .where(ne(t.users.id, req.user.id))
     .orderBy(asc(t.users.name));

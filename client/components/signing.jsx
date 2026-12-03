@@ -131,13 +131,13 @@ export function SignatureList({ project, members }) {
               <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">
                 {m.name}
                 {m.userId === user.id && (
-                  <span className="ml-1.5 font-normal text-brand-6/60">(you)</span>
+                  <span className="ml-1.5 font-normal text-brand-6">(you)</span>
                 )}
               </span>
               {signature ? (
                 <span className="flex flex-col items-end gap-0.5">
                   <Status label="Signed" tone="good" />
-                  <span className="text-xs text-brand-6/60">
+                  <span className="text-xs text-brand-6">
                     {formatDateTime(signature.signedAt)}
                   </span>
                 </span>

@@ -210,7 +210,7 @@ export function DatePicker({
                   ? go(-1)
                   : setView((v) => new Date(v.getFullYear() - 1, v.getMonth(), 1))
               }
-              className="grid size-9 place-items-center rounded-lg text-brand-6/80 transition hover:bg-hover hover:text-foreground active:scale-90"
+              className="grid size-9 place-items-center rounded-lg text-brand-6 transition hover:bg-hover hover:text-foreground active:scale-90"
             >
               <ChevronLeft className="size-5" />
             </button>
@@ -222,7 +222,7 @@ export function DatePicker({
                   ? go(1)
                   : setView((v) => new Date(v.getFullYear() + 1, v.getMonth(), 1))
               }
-              className="grid size-9 place-items-center rounded-lg text-brand-6/80 transition hover:bg-hover hover:text-foreground active:scale-90"
+              className="grid size-9 place-items-center rounded-lg text-brand-6 transition hover:bg-hover hover:text-foreground active:scale-90"
             >
               <ChevronRight className="size-5" />
             </button>
@@ -243,7 +243,7 @@ export function DatePicker({
                   }}
                   className={cn(
                     'h-11 rounded-xl text-sm font-medium transition hover:bg-hover',
-                    current && 'bg-ocean-cyan font-bold text-[#04121c]',
+                    current && 'bg-ocean-cyan font-bold text-primary-foreground',
                   )}
                 >
                   {name.slice(0, 3)}
@@ -296,7 +296,7 @@ export function DatePicker({
                       outside && 'text-brand-6/45',
                       isToday && !selected && 'text-brand-5 ring-1 ring-brand-5/60',
                       selected &&
-                        'bg-ocean-cyan font-bold text-[#04121c] hover:bg-ocean-cyan',
+                        'bg-ocean-cyan font-bold text-primary-foreground hover:bg-ocean-cyan',
                       off &&
                         'pointer-events-none text-brand-6/35 line-through decoration-slate-600/60',
                     )}
@@ -328,7 +328,7 @@ export function DatePicker({
                 ))}
               </SelectContent>
             </Select>
-            <span className="font-bold text-brand-6/80">:</span>
+            <span className="font-bold text-brand-6">:</span>
             <Select
               value={pad(parsed?.minute ?? 0)}
               onValueChange={(m) => write(parsed?.date ?? view, parsed?.hour ?? 9, +m)}
@@ -365,7 +365,7 @@ export function DatePicker({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-lg bg-ocean-cyan px-4 py-1.5 text-sm font-semibold text-[#04121c] transition hover:brightness-110 active:scale-95"
+              className="rounded-lg bg-ocean-cyan px-4 py-1.5 text-sm font-semibold text-primary-foreground transition hover:brightness-110 active:scale-95"
             >
               Done
             </button>
@@ -378,7 +378,7 @@ export function DatePicker({
                   setValue('');
                   setOpen(false);
                 }}
-                className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm text-brand-6/80 transition hover:bg-hover hover:text-foreground"
+                className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm text-brand-6 transition hover:bg-hover hover:text-foreground"
               >
                 <X className="size-4" /> Clear
               </button>

@@ -22,6 +22,8 @@ const person = {
   email: 'Ravi@company.com',
   phone: '+919999999999',
   whatsappOptIn: true,
+  team: 'aiml',
+  designation: 'Engineer',
 };
 const tokenIn = (link) => link.split('#')[1];
 
@@ -53,6 +55,30 @@ describe('employees', () => {
       .post(API)
       .send({ ...person, email: 'x@company.com', phone: '999' })
       .expect(400);
+  });
+
+  it('requires a known team and a designation when registering', async () => {
+    const { boss, id } = await setup();
+    const next = { ...person, email: 'x@company.com' };
+    const { team: _team, ...noTeam } = next;
+    await boss.agent.post(API).send(noTeam).expect(400);
+    await boss.agent
+      .post(API)
+      .send({ ...next, team: 'sales' })
+      .expect(400);
+    await boss.agent
+      .post(API)
+      .send({ ...next, designation: '  ' })
+      .expect(400);
+
+    const { email: _email, ...details } = person;
+    await boss.agent
+      .patch(`${API}/${id}`)
+      .send({ ...details, team: 'hydrogen_cell', designation: 'Team lead' })
+      .expect(200);
+    expect((await boss.agent.get(API)).body.employees).toMatchObject([
+      { team: 'hydrogen_cell', designation: 'Team lead' },
+    ]);
   });
 
   it('lets only the employee set the password, once', async () => {
@@ -102,10 +128,10 @@ describe('employees', () => {
       .put('/api/auth/me/contact')
       .send({ phone: contact.phone, whatsappOptIn: false })
       .expect(200);
-    const { name, phone } = person;
+    const { name, phone, team, designation } = person;
     await boss.agent
       .patch(`${API}/${added.employee.id}`)
-      .send({ name, phone, whatsappOptIn: true })
+      .send({ name, phone, team, designation, whatsappOptIn: true })
       .expect(409);
   });
 

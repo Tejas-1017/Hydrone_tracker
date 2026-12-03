@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/info-tip';
 import { useState } from 'react';
 import Link from '@/components/link';
 import { useParams } from 'next/navigation';
@@ -317,11 +318,13 @@ function BossTools({ work, post }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Change or cancel</CardTitle>
-        <CardDescription>
-          Changing the task ends the current promise: the employee must sign again. The
-          old one stays in the record.
-        </CardDescription>
+        <CardTitle className="flex items-center gap-2">
+          Change or cancel
+          <InfoTip>
+            Changing the task ends the current promise: the employee must sign again. The
+            old one stays in the record.
+          </InfoTip>
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex gap-2">
@@ -452,8 +455,10 @@ export default function WorkRecord() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Full history</CardTitle>
-          <CardDescription>Everything that happened, in order.</CardDescription>
+          <CardTitle className="flex items-center gap-2">
+            Full history
+            <InfoTip>Everything that happened, in order.</InfoTip>
+          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <ol className="space-y-3 border-l-2 pl-4 text-sm">

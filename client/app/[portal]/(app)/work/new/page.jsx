@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/info-tip';
 import { usePortalRouter } from '@/components/link';
 import { Field, Form, Loading, useLoad } from '@/components/shared';
 import { TermsFields, readTerms } from '@/components/work-forms';
@@ -27,10 +28,12 @@ export default function AssignWork() {
   return (
     <>
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Assign work</h1>
-        <p className="text-muted-foreground">
-          Set the finish date agreed in the meeting. The employee then signs.
-        </p>
+        <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
+          Assign work
+          <InfoTip>
+            Set the finish date agreed in the meeting. The employee then signs.
+          </InfoTip>
+        </h1>
       </div>
       <Card>
         <CardContent>

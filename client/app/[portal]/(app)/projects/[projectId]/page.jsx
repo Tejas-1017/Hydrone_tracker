@@ -149,7 +149,7 @@ function MeetingList({ projectId, meetings }) {
   const nextId = meetings.find((m) => meetingStatus(m).label === 'Upcoming')?._id;
   if (meetings.length === 0) {
     return (
-      <p className="rounded-2xl border border-dashed border-edge p-8 text-center text-brand-6/80">
+      <p className="rounded-2xl border border-dashed border-edge p-8 text-center text-brand-6">
         No meetings. They start 7 days after the last signature and stop at the deadline.
       </p>
     );
@@ -162,12 +162,12 @@ function MeetingList({ projectId, meetings }) {
         m._id === nextId ? 'border-brand-4/50 bg-surface-2' : 'border-line'
       }`}
     >
-      <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-4 to-brand-2 text-sm font-bold text-white shadow-md shadow-black/15">
+      <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-3 text-sm font-bold text-white">
         W{m.weekNumber}
       </span>
       <span className="min-w-0 flex-1">
         <strong className="block text-base">Week {m.weekNumber}</strong>
-        <span className="text-sm text-brand-6/80">{formatDateTime(m.scheduledAt)}</span>
+        <span className="text-sm text-brand-6">{formatDateTime(m.scheduledAt)}</span>
       </span>
       <span className="flex gap-2">
         {m._id === nextId && <Status label="Next" tone="info" />}
@@ -200,7 +200,7 @@ function TaskBoard({ projectId, tasks, myRole, done }) {
         ))}
       </div>
       {shown.length === 0 && (
-        <p className="rounded-2xl border border-dashed border-edge p-8 text-center text-brand-6/80">
+        <p className="rounded-2xl border border-dashed border-edge p-8 text-center text-brand-6">
           No tasks yet.
         </p>
       )}
@@ -209,9 +209,9 @@ function TaskBoard({ projectId, tasks, myRole, done }) {
         if (!group.length) return null;
         return (
           <section key={status} className="space-y-2.5">
-            <h2 className="flex items-center gap-2 text-xs font-bold tracking-[0.14em] text-brand-6/60 uppercase">
+            <h2 className="flex items-center gap-2 text-xs font-bold tracking-wide text-brand-6 uppercase">
               {label}
-              <span className="rounded-full bg-brand-3/25 px-2 py-0.5 text-[11px] text-brand-6">
+              <span className="rounded-full bg-brand-3/25 px-2 py-0.5 text-xs text-brand-6">
                 {group.length}
               </span>
             </h2>

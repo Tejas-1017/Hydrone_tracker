@@ -1,10 +1,12 @@
 'use client';
 
+import { InfoTip } from '@/components/info-tip';
 import { ChangePassword } from '@/components/change-password';
 import { Field, Form, Loading, useLoad } from '@/components/shared';
 import { Checkbox } from '@/components/ui/checkbox';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { teamName } from '@/lib/labels';
 
 export default function Profile() {
   const { user } = useAuth();
@@ -14,11 +16,19 @@ export default function Profile() {
   return (
     <>
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">My details and password</h1>
-        <p className="text-muted-foreground">
-          Emails go to {user.email}. Add your number to also get WhatsApp messages about
-          meetings and work.
-        </p>
+        <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
+          My details and password
+          <InfoTip>
+            Emails go to {user.email}. Add your number to also get WhatsApp messages about
+            meetings and work.
+          </InfoTip>
+        </h1>
+        {(user.team || user.designation) && (
+          <p className="mt-2 text-sm">
+            Team: <strong>{teamName(user.team) || 'not set'}</strong> · Designation:{' '}
+            <strong>{user.designation || 'not set'}</strong>
+          </p>
+        )}
       </div>
       <Form
         key={`${data.contact.phone}:${data.contact.whatsappOptIn}`}

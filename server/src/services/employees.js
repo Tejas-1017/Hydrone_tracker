@@ -12,6 +12,7 @@ const mailer = require('./mailer');
 const whatsapp = require('./whatsapp');
 const { HttpError } = require('./http');
 const clock = require('./clock');
+const { TEAMS } = require('./teams');
 
 const INVITE_HOURS = 72;
 
@@ -24,6 +25,8 @@ const details = {
   name: z.string().trim().min(1).max(100),
   phone,
   whatsappOptIn: z.boolean(),
+  team: z.enum(TEAMS, 'Choose a team'),
+  designation: z.string().trim().min(1, 'Enter a designation').max(60),
 };
 const consentRule = [
   (c) => !c.whatsappOptIn || c.phone,
@@ -114,6 +117,8 @@ const present = (u) => ({
   name: u.name,
   email: u.email,
   phone: u.phone,
+  team: u.team,
+  designation: u.designation,
   whatsappOptIn: u.whatsappOptIn,
   whatsappOptedOut: u.whatsappOptedOut,
   waiting: isWaiting(u),

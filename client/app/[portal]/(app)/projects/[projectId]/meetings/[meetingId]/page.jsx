@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/info-tip';
 import { Suspense, useState } from 'react';
 import Link from '@/components/link';
 import { useParams, useSearchParams } from 'next/navigation';
@@ -19,13 +20,7 @@ import {
 } from '@/components/shared';
 import { Tasks, assignable } from '@/components/tasks';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, apiOrNull } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -70,8 +65,10 @@ function Settings({ base, meeting, members, onChange }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Meeting settings</CardTitle>
-        <CardDescription>Only the admin sees this.</CardDescription>
+        <CardTitle className="flex items-center gap-2">
+          Meeting settings
+          <InfoTip>Only the admin sees this.</InfoTip>
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
         <Field

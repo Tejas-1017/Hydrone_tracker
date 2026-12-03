@@ -42,6 +42,9 @@ const users = pgTable(
     whatsappOptIn: boolean('whatsapp_opt_in').notNull().default(false),
     whatsappOptedOut: boolean('whatsapp_opted_out').notNull().default(false),
     addedBy: uuid('added_by'), // the boss who added them
+    // Set when the boss registers them; '' for accounts without one yet.
+    team: text('team').notNull().default(''), // a key from services/teams.js
+    designation: text('designation').notNull().default(''),
     // Unused set-password link: { tokenHash, expiresAt } or null.
     invite: jsonb('invite'),
     mustChangePassword: boolean('must_change_password').notNull().default(false),

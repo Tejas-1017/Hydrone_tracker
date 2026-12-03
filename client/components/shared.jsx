@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/info-tip';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Check, CircleCheck, Clock, Info, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
@@ -30,6 +31,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import { checkForm } from '@/lib/validate';
 
 const TONES = {
   good: 'bg-ocean-cyan/15 text-ice-1 ring-1 ring-ocean-cyan/35',
@@ -54,14 +56,14 @@ export function Status({ label, tone = 'neutral' }) {
 }
 
 /** A labelled input, textarea or (with `options`) dropdown. */
-export function Field({ label, hint, multiline, options, ...props }) {
+export function Field({ label, hint, multiline, options, placeholder, ...props }) {
   const id = useId();
   let control;
   if (options) {
     control = (
       <Select {...props}>
         <SelectTrigger id={id} className="w-full">
-          <SelectValue />
+          <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
           {options.map(([value, text]) => (
@@ -86,19 +88,26 @@ export function Field({ label, hint, multiline, options, ...props }) {
     );
   } else {
     const Control = multiline ? Textarea : Input;
-    control = <Control id={id} {...props} />;
+    control = <Control id={id} placeholder={placeholder} {...props} />;
   }
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <div className="flex items-center gap-1.5">
+        <Label htmlFor={id}>{label}</Label>
+        {hint && <InfoTip label={`About ${label}`}>{hint}</InfoTip>}
+      </div>
       {control}
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
 
-export function ErrorNote({ error }) {
-  if (!error) return null;
+export function ErrorNote({ error, inline = false }) {
+  useEffect(() => {
+    if (error && !inline) {
+      toast.error('That did not work', { id: error, description: error });
+    }
+  }, [error, inline]);
+  if (!error || !inline) return null;
   return (
     <Alert variant="destructive">
       <AlertTitle>That did not work</AlertTitle>
@@ -108,12 +117,21 @@ export function ErrorNote({ error }) {
 }
 
 /** A form that shows server errors, blocks double submits and confirms success. */
-export function Form({ onSubmit, submitLabel, success, children, reset = false }) {
+export function Form({
+  onSubmit,
+  submitLabel,
+  success,
+  children,
+  reset = false,
+  className = 'space-y-4',
+  submitClassName,
+}) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   async function handle(event) {
     event.preventDefault();
     const form = event.currentTarget;
+    if (!checkForm(form)) return;
     setBusy(true);
     setError('');
     try {
@@ -127,10 +145,10 @@ export function Form({ onSubmit, submitLabel, success, children, reset = false }
     }
   }
   return (
-    <form onSubmit={handle} className="space-y-4">
+    <form onSubmit={handle} className={className} noValidate>
       {children}
       <ErrorNote error={error} />
-      <Button type="submit" disabled={busy}>
+      <Button type="submit" disabled={busy} className={submitClassName}>
         {busy ? 'Saving…' : submitLabel}
       </Button>
     </form>
@@ -190,7 +208,7 @@ export function Steps({ steps, current }) {
           <span
             className={cn(
               'flex size-6 items-center justify-center rounded-full border text-xs font-semibold',
-              i < current && 'border-ocean-cyan bg-ocean-cyan text-[#04121c]',
+              i < current && 'border-ocean-cyan bg-ocean-cyan text-primary-foreground',
               i === current && 'border-primary bg-primary text-primary-foreground',
               i > current && 'text-muted-foreground',
             )}
@@ -219,10 +237,10 @@ export function NextStep({ children, action }) {
 }
 
 export function Loading({ error }) {
-  if (error) return <ErrorNote error={error} />;
+  if (error) return <ErrorNote inline error={error} />;
   return (
     <div className="space-y-4" role="status" aria-label="Loading">
-      <div className="flex items-center gap-3 text-brand-6/80">
+      <div className="flex items-center gap-3 text-brand-6">
         <LogoMark animated className="size-10" />
         <span className="text-sm font-medium">Loading…</span>
       </div>

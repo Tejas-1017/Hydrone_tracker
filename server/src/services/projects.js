@@ -100,7 +100,7 @@ async function assertKeepsALead(projectId, member, nextRole) {
         ne(t.projectMembers.id, member.id),
       ),
     );
-  if (!others) throw new HttpError(409, 'A project needs at least one boss');
+  if (!others) throw new HttpError(409, 'A project needs at least one admin');
 }
 
 async function updateMember(projectId, userId, input) {
@@ -128,6 +128,8 @@ async function listMembers(projectId) {
       userId: t.projectMembers.userId,
       name: t.users.name,
       email: t.users.email,
+      team: t.users.team,
+      designation: t.users.designation,
       projectRole: t.projectMembers.projectRole,
       mustSign: t.projectMembers.mustSign,
     })

@@ -112,6 +112,7 @@ async function seedDemo(passwordHash) {
         globalRole: a.key === 'admin' ? 'admin' : 'user',
         canCreateProjects: a.key === 'boss',
         canAssignWork: a.key === 'boss',
+        ...(a.key === 'member' && { team: 'hardware', designation: 'Engineer' }),
       })
       .returning();
     users[a.key] = withId(row);

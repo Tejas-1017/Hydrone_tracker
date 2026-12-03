@@ -11,6 +11,8 @@ const toPublic = (u) => ({
   id: String(u.id),
   name: u.name,
   email: u.email,
+  team: u.team,
+  designation: u.designation,
   globalRole: u.globalRole,
   canCreateProjects: u.canCreateProjects,
   canAssignWork: u.canAssignWork,

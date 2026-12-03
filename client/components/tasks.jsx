@@ -1,12 +1,12 @@
 'use client';
 
+import { InfoTip } from '@/components/info-tip';
 import { AssignTask } from '@/components/assign-task';
 import { TaskRow } from '@/components/task-row';
 import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -20,10 +20,10 @@ export function Tasks({ projectId, items, members, myRole, onChange }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Tasks for this week</CardTitle>
-        <CardDescription>
-          Unfinished tasks move to the next meeting automatically.
-        </CardDescription>
+        <CardTitle className="flex items-center gap-2">
+          Tasks for this week
+          <InfoTip>Unfinished tasks move to the next meeting automatically.</InfoTip>
+        </CardTitle>
         {['lead', 'member'].includes(myRole) && (
           <CardAction>
             <AssignTask projectId={projectId} members={members} onAssigned={onChange} />

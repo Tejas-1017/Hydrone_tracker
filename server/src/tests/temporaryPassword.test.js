@@ -26,6 +26,8 @@ const add = (boss, extra = { password: TEMP }) =>
     email: 'new@example.test',
     phone: '',
     whatsappOptIn: false,
+    team: 'python',
+    designation: 'Intern',
     ...extra,
   });
 const signIn = async (password) => {

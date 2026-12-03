@@ -5,6 +5,31 @@ export const ROLES = {
   approver: { label: 'Approver', help: 'Signs off and reads reports' },
 };
 
+// Keys match server/src/services/teams.js.
+export const TEAMS = [
+  ['hydrogen_cell', 'Hydrogen cell'],
+  ['aiml', 'AIML'],
+  ['python', 'Python'],
+  ['hardware', 'Hardware'],
+  ['integration', 'Integration'],
+];
+
+export const teamName = (key) => TEAMS.find(([value]) => value === key)?.[1] ?? '';
+
+/** "AIML · Engineer", or '' for someone with neither. */
+export const teamLine = (person) =>
+  [teamName(person.team), person.designation].filter(Boolean).join(' · ');
+
+// Suggestions only: any designation can be typed.
+export const DESIGNATIONS = [
+  'Team lead',
+  'Senior engineer',
+  'Engineer',
+  'Junior engineer',
+  'Technician',
+  'Intern',
+];
+
 // The roles offered on screen. The admin manages everything.
 export const CHOOSABLE_ROLES = ['member', 'lead'];
 

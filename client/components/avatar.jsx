@@ -1,11 +1,6 @@
 import { cn } from '@/lib/utils';
 
-const SHADES = [
-  'from-brand-3 to-brand-2',
-  'from-brand-4 to-brand-3',
-  'from-brand-2 to-brand-1',
-  'from-brand-5/80 to-brand-4',
-];
+const SHADES = ['bg-brand-3', 'bg-brand-4', 'bg-brand-2', 'bg-brand-1'];
 
 const initials = (name = '?') =>
   name
@@ -25,7 +20,7 @@ export function Avatar({ name, className }) {
     <span
       aria-hidden="true"
       className={cn(
-        'grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-sm font-bold text-white shadow-md shadow-black/15 ring-1 ring-edge',
+        'grid size-10 shrink-0 place-items-center rounded-xl text-sm font-bold text-white ring-1 ring-edge',
         shadeOf(name),
         className,
       )}

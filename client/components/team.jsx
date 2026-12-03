@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { api } from '@/lib/api';
-import { CHOOSABLE_ROLES, ROLES } from '@/lib/labels';
+import { CHOOSABLE_ROLES, ROLES, teamLine } from '@/lib/labels';
 
 const RESIGN = 'This changes a signed project, so everyone must sign again.';
 
@@ -111,7 +111,7 @@ export function Team({ project, members, isLead, onChange }) {
                 size="sm"
                 disabled={action.busy}
                 onClick={isDraft ? () => remove(m) : undefined}
-                className="text-brand-6/80 hover:text-foreground"
+                className="text-brand-6 hover:text-foreground"
               >
                 <UserMinus /> Remove
               </Button>
@@ -131,7 +131,10 @@ export function Team({ project, members, isLead, onChange }) {
                     />
                     {m.mustSign && <Status label="Must sign" tone="warn" />}
                   </div>
-                  <p className="mt-0.5 truncate text-sm text-brand-6/60">
+                  <p className="mt-0.5 truncate text-sm text-brand-6">
+                    {teamLine(m) && (
+                      <span className="font-semibold text-brand-5">{teamLine(m)} · </span>
+                    )}
                     {ROLES[m.projectRole].help}
                   </p>
                 </div>

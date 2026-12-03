@@ -19,17 +19,17 @@ export function LogoMark({ className = 'size-10', animated = false }) {
     >
       <defs>
         <linearGradient id={body} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#caf0f8" />
-          <stop offset="0.45" stopColor="#0096c7" />
-          <stop offset="1" stopColor="#023e8a" />
+          <stop offset="0" stopColor="#e6ebff" />
+          <stop offset="0.45" stopColor="#3b62ff" />
+          <stop offset="1" stopColor="#14257a" />
         </linearGradient>
         <linearGradient id={ring} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#48cae4" />
-          <stop offset="1" stopColor="#0077b6" />
+          <stop offset="0" stopColor="#6f8cff" />
+          <stop offset="1" stopColor="#2147f5" />
         </linearGradient>
         <linearGradient id={arm} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#0096c7" />
-          <stop offset="1" stopColor="#023e8a" />
+          <stop offset="0" stopColor="#3b62ff" />
+          <stop offset="1" stopColor="#14257a" />
         </linearGradient>
       </defs>
 
@@ -53,7 +53,7 @@ export function LogoMark({ className = 'size-10', animated = false }) {
             cx={x}
             cy={y}
             r="6.2"
-            fill="#0077b6"
+            fill="#2147f5"
             fillOpacity="0.22"
             stroke={`url(#${ring})`}
             strokeWidth="1.8"
@@ -70,7 +70,7 @@ export function LogoMark({ className = 'size-10', animated = false }) {
           >
             <path
               d={`M${x - 4.2} ${y}h8.4M${x} ${y - 4.2}v8.4`}
-              stroke="#caf0f8"
+              stroke="#e6ebff"
               strokeOpacity="0.75"
               strokeWidth="1.1"
               strokeLinecap="round"
@@ -92,8 +92,8 @@ export function LogoMark({ className = 'size-10', animated = false }) {
         stroke="#fff"
         strokeOpacity="0.35"
       />
-      <circle cx="24" cy="24" r="3.6" fill="#0b0e13" />
-      <circle cx="24" cy="24" r="1.7" fill="#48cae4" />
+      <circle cx="24" cy="24" r="3.6" fill="#0a0a0a" />
+      <circle cx="24" cy="24" r="1.7" fill="#6f8cff" />
       <circle cx="22.9" cy="22.9" r="0.7" fill="#fff" />
     </svg>
   );

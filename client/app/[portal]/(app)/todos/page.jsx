@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/info-tip';
 import Link from '@/components/link';
 import { CircleCheck } from 'lucide-react';
 import { Loading } from '@/components/shared';
@@ -12,10 +13,10 @@ export default function ProjectTodos() {
   return (
     <>
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Project to-dos</h1>
-        <p className="text-muted-foreground">
-          Signatures, check-ins, reports and minutes waiting for you.
-        </p>
+        <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
+          Project to-dos
+          <InfoTip>Signatures, check-ins, reports and minutes waiting for you.</InfoTip>
+        </h1>
       </div>
       {todos.length === 0 && (
         <p className="flex items-center gap-2 rounded-lg border p-4 text-sm">

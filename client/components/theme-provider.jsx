@@ -9,7 +9,6 @@ export function ThemeProvider({ children }) {
       attribute="class"
       defaultTheme="dark"
       enableSystem={false}
-      disableTransitionOnChange
       storageKey="tracker-theme"
     >
       {children}

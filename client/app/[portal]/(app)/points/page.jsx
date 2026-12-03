@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoTip } from '@/components/info-tip';
 import { useState } from 'react';
 import Link from '@/components/link';
 import { Loading, Status, useLoad } from '@/components/shared';
@@ -44,15 +45,19 @@ export default function Points() {
   return (
     <>
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Appraisal points</h1>
-        <p className="text-muted-foreground">
-          {isBoss ? 'Points earned on work you gave out.' : 'Points you have earned.'}
-        </p>
+        <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
+          Appraisal points
+          <InfoTip>
+            {isBoss ? 'Points earned on work you gave out.' : 'Points you have earned.'}
+          </InfoTip>
+        </h1>
       </div>
       <Card>
         <CardHeader>
-          <CardTitle>How points work</CardTitle>
-          <CardDescription>Given only when the admin approves the work.</CardDescription>
+          <CardTitle className="flex items-center gap-2">
+            How points work
+            <InfoTip>Given only when the admin approves the work.</InfoTip>
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <ul className="list-disc space-y-1 pl-5 text-sm">
