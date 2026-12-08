@@ -4,28 +4,30 @@ import { InfoTip } from '@/components/info-tip';
 import { useState } from 'react';
 import Link from '@/components/link';
 import { useParams } from 'next/navigation';
-import { Download } from 'lucide-react';
+import { ArrowLeft, Download, Pencil } from 'lucide-react';
 import {
   Confirm,
   Field,
   Form,
   Loading,
   Status,
-  Steps,
   useAction,
   useLoad,
 } from '@/components/shared';
 import { SignForm, TermsFields, readTerms } from '@/components/work-forms';
 import { Button } from '@/components/ui/button';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, fileUrl } from '@/lib/api';
 import { formatDateTime, formatDay } from '@/lib/labels';
+import { cn } from '@/lib/utils';
 import {
   DIFFICULTY,
   POINT_RESULT,
@@ -35,6 +37,7 @@ import {
   needsSignature,
   myAction,
   stepOf,
+  today,
   waitingText,
   workStatus,
 } from '@/lib/work';
@@ -45,7 +48,12 @@ function Signature({ record }) {
   }
   return (
     // A stored data URL, so no image optimisation is needed.
-    <img src={record.signature} alt="Drawn signature" className="h-16 border-b" />
+    // The ink is black on a clear background, so it sits on white in both themes.
+    <img
+      src={record.signature}
+      alt="Drawn signature"
+      className="h-16 max-w-full rounded-lg border border-line bg-white object-contain px-3 py-1"
+    />
   );
 }
 
@@ -83,77 +91,16 @@ function Promise_({ record, name, heading, children }) {
   );
 }
 
-function SignedDocument({ work, url }) {
-  const { agreements, activeVersion, employeeName } = work;
-  const signed = agreements.at(-1);
-  return (
-    <Card className={signed ? 'border-brand-5/60' : ''}>
-      <CardHeader>
-        <CardTitle className="text-lg">Signed document</CardTitle>
-        <CardDescription>
-          {signed
-            ? `${employeeName} signed on ${formatDateTime(signed.signedAt)}.`
-            : `${employeeName} has not signed yet.`}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {agreements.toReversed().map((g) => (
-          <Promise_
-            key={g.version}
-            record={g}
-            name={employeeName}
-            heading={`Signature ${g.version}: ${
-              g.version === activeVersion ? 'in force' : 'replaced (kept on record)'
-            }`}
-          />
-        ))}
-        {!activeVersion && (
-          <p className="text-sm text-muted-foreground">
-            Nothing is signed for the task as it stands, so it cannot count as late.
-          </p>
-        )}
-        {signed && (
-          <Button asChild>
-            <a href={fileUrl(`${url}/pdf`)}>
-              <Download /> Download signed document (PDF)
-            </a>
-          </Button>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-function Updates({ work }) {
-  if (!work.agreements.length) return null;
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-lg">Work updates</CardTitle>
-        <CardDescription>These appear on the task sheet.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        {!work.updates?.length && <p>No updates yet.</p>}
-        {work.updates?.toReversed().map((u) => (
-          <div key={u.at} className="rounded-lg border p-3">
-            <p className="text-xs text-muted-foreground">{formatDateTime(u.at)}</p>
-            <p className="whitespace-pre-wrap">{u.text}</p>
-          </div>
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
-
+/** The one thing to do now, set apart from the reading. */
 function ActionCard({ title, description, children }) {
   return (
-    <Card className="border-primary">
-      <CardHeader>
-        <CardTitle className="text-lg">{title}</CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
-      </CardHeader>
-      <CardContent className="space-y-4">{children}</CardContent>
-    </Card>
+    <section className="animate-in space-y-3 rounded-xl border border-primary/50 bg-surface-2 p-4 duration-500 fade-in slide-in-from-bottom-3">
+      <h2 className="flex items-center gap-2 text-base font-semibold">
+        {title}
+        {description && <InfoTip>{description}</InfoTip>}
+      </h2>
+      {children}
+    </section>
   );
 }
 
@@ -276,39 +223,83 @@ function NextActions({ work, post }) {
   );
 }
 
-function Notices({ work }) {
-  if (!work.notices.length) return null;
+function SignedDocument({ work, url }) {
+  const { agreements, activeVersion, employeeName } = work;
+  if (!agreements.length) {
+    return <p className="text-muted-foreground">{employeeName} has not signed yet.</p>;
+  }
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Late notices</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {work.notices.map((n) => (
-          <div key={n._id} className="space-y-2 rounded-lg border p-3 text-sm">
-            <p className="text-brand-5">
-              ✓ Sent by {work.bossName}, {formatDateTime(n.sentAt)}
-            </p>
-            <p className="rounded bg-hover ring-1 ring-brand-6/20 p-2 text-brand-6">
-              {n.message}
-            </p>
-            {n.repliedAt ? (
-              <p className="rounded bg-surface-3 p-2">
-                <strong>
-                  {work.employeeName} replied, {formatDateTime(n.repliedAt)}:
-                </strong>{' '}
-                {n.reply}
-              </p>
-            ) : (
-              <p className="text-brand-6">No reply yet.</p>
-            )}
-          </div>
-        ))}
-      </CardContent>
-    </Card>
+    <div className="space-y-3">
+      <Button asChild size="sm">
+        <a href={fileUrl(`${url}/pdf`)}>
+          <Download /> Download PDF
+        </a>
+      </Button>
+      {agreements.toReversed().map((g) => (
+        <Promise_
+          key={g.version}
+          record={g}
+          name={employeeName}
+          heading={g.version === activeVersion ? 'In force' : 'Replaced (kept on record)'}
+        />
+      ))}
+    </div>
   );
 }
 
+function Updates({ work }) {
+  if (!work.updates?.length) {
+    return <p className="text-muted-foreground">No updates yet.</p>;
+  }
+  return (
+    <ul className="space-y-2">
+      {work.updates.toReversed().map((u) => (
+        <li key={u.at} className="rounded-lg border border-line p-3">
+          <p className="whitespace-pre-wrap">{u.text}</p>
+          <p className="text-xs text-muted-foreground">{formatDateTime(u.at)}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Notices({ work }) {
+  return (
+    <ul className="space-y-2">
+      {work.notices.map((n) => (
+        <li key={n._id} className="space-y-2 rounded-lg border border-line p-3">
+          <p>{n.message}</p>
+          <p className="text-xs text-muted-foreground">
+            {work.bossName}, {formatDateTime(n.sentAt)}
+          </p>
+          <p className="rounded-lg bg-surface-2 p-2">
+            {n.repliedAt ? `${work.employeeName}: ${n.reply}` : 'No reply yet.'}
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Everything that happened, newest first. */
+function History({ work }) {
+  return (
+    <ol className="stagger ml-1 space-y-4 border-l-2 border-line pl-4">
+      {work.events.toReversed().map((e, i) => (
+        <li key={work.events.length - i} className="relative">
+          <span className="absolute top-1.5 -left-[22px] size-2.5 rounded-full bg-primary" />
+          <p>
+            <strong>{e.byName}</strong> {e.text}
+          </p>
+          {e.comment && <p className="text-foreground/90">“{e.comment}”</p>}
+          <p className="text-xs text-muted-foreground">{formatDateTime(e.at)}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Change or cancel, kept out of the way in the title bar. */
 function BossTools({ work, post }) {
   const [editing, setEditing] = useState(false);
   const action = useAction();
@@ -316,39 +307,20 @@ function BossTools({ work, post }) {
     return null;
   }
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          Change or cancel
-          <InfoTip>
-            Changing the task ends the current promise: the employee must sign again. The
-            old one stays in the record.
-          </InfoTip>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setEditing(!editing)}>
-            {editing ? 'Close' : 'Change the task'}
+    <div className="ml-auto flex gap-2">
+      <Dialog open={editing} onOpenChange={setEditing}>
+        <DialogTrigger asChild>
+          <Button variant="outline" size="sm">
+            <Pencil /> Change
           </Button>
-          <Confirm
-            trigger={
-              <Button variant="destructive" disabled={action.busy}>
-                Cancel work
-              </Button>
-            }
-            title="Cancel this work?"
-            description="It cannot be reopened. The record is kept."
-            confirmLabel="Cancel work"
-            onConfirm={() =>
-              action.run(
-                () => post('cancel', { reason: 'Cancelled by the admin' }),
-                'Cancelled',
-              )
-            }
-          />
-        </div>
-        {editing && (
+        </DialogTrigger>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Change the task</DialogTitle>
+            <DialogDescription>
+              The employee must sign again. The old signature stays on record.
+            </DialogDescription>
+          </DialogHeader>
           <Form
             onSubmit={async (form) => {
               await post('revise', readTerms(form));
@@ -358,20 +330,131 @@ function BossTools({ work, post }) {
           >
             <TermsFields values={work} />
           </Form>
-        )}
-      </CardContent>
-    </Card>
+        </DialogContent>
+      </Dialog>
+      <Confirm
+        trigger={
+          <Button variant="destructive" size="sm" disabled={action.busy}>
+            Cancel work
+          </Button>
+        }
+        title="Cancel this work?"
+        description="It cannot be reopened. The record is kept."
+        confirmLabel="Cancel work"
+        onConfirm={() =>
+          action.run(
+            () => post('cancel', { reason: 'Cancelled by the admin' }),
+            'Cancelled',
+          )
+        }
+      />
+    </div>
   );
 }
+
+/** Where the work stands: a line that fills up step by step. */
+function Progress({ current }) {
+  return (
+    <ol className="grid shrink-0 grid-cols-4 gap-2">
+      {STEPS.map((step, i) => (
+        <li key={step} aria-current={i === current ? 'step' : undefined}>
+          <span className="block h-1.5 overflow-hidden rounded-full bg-surface-3">
+            {i <= current && (
+              <span
+                className={cn(
+                  'block h-full animate-in rounded-full bg-primary fill-mode-both duration-700 slide-in-from-left-full',
+                  i === current && 'animate-pulse opacity-60',
+                )}
+                style={i < current ? { animationDelay: `${i * 180}ms` } : undefined}
+              />
+            )}
+          </span>
+          <span
+            className={cn(
+              'mt-1 block text-sm',
+              i === current ? 'font-semibold' : 'text-muted-foreground',
+            )}
+          >
+            {step}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Fact({ label, value, note, strong }) {
+  return (
+    <div
+      className={cn(
+        'rounded-xl border px-4 py-3 transition-transform duration-200 hover:-translate-y-0.5',
+        strong ? 'border-primary bg-primary/10' : 'border-line bg-surface',
+      )}
+    >
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-lg leading-snug font-semibold">{value}</p>
+      {note && <p className="text-xs text-muted-foreground">{note}</p>}
+    </div>
+  );
+}
+
+function daysLeft(date) {
+  const days = Math.round((new Date(date) - new Date(today())) / 86_400_000);
+  if (days === 0) return 'Today';
+  const count = `${Math.abs(days)} ${Math.abs(days) === 1 ? 'day' : 'days'}`;
+  return days > 0 ? `${count} left` : `${count} ago`;
+}
+
+function Facts({ work }) {
+  const next = myAction(work);
+  const closed = ['completed', 'cancelled'].includes(work.status);
+  const signed = agreementOf(work);
+  return (
+    <div className="stagger grid shrink-0 grid-cols-2 gap-3 xl:grid-cols-4">
+      <Fact
+        label={next ? 'Your turn' : 'Right now'}
+        value={next ?? (closed ? 'Closed' : waitingText(work).replace(/\.$/, ''))}
+        strong={Boolean(next)}
+      />
+      <Fact
+        label="Finish by"
+        value={work.neededBy ? formatDay(work.neededBy) : 'Not set'}
+        note={work.neededBy && !closed ? daysLeft(work.neededBy) : null}
+      />
+      <Fact
+        label="Signature"
+        value={signed ? 'Signed' : 'Not signed'}
+        note={signed ? formatDateTime(signed.signedAt) : null}
+      />
+      {work.points ? (
+        <Fact
+          label="Points"
+          value={work.points.total}
+          note={`${DIFFICULTY[work.difficulty]}, ${POINT_RESULT[work.points.result].label.toLowerCase()}`}
+        />
+      ) : (
+        <Fact label="Difficulty" value={DIFFICULTY[work.difficulty]} />
+      )}
+    </div>
+  );
+}
+
+const PANEL = 'rounded-2xl border border-line bg-surface p-5';
+const SCROLL = 'min-h-0 flex-1 overflow-y-auto pr-1';
 
 export default function WorkRecord() {
   const { id } = useParams();
   const url = `/assignments/${id}`;
   const { data, error, reload } = useLoad(() => api(url), [url]);
   const action = useAction();
-  if (!data) return <Loading error={error} />;
+  if (!data) {
+    return (
+      <div className="p-[24px]">
+        <Loading error={error} />
+      </div>
+    );
+  }
   const work = data.assignment;
-  const next = myAction(work);
 
   const post = async (path, body) => {
     await api(`${url}/${path}`, { method: 'POST', body });
@@ -384,100 +467,81 @@ export default function WorkRecord() {
       : post(path, body);
 
   return (
-    <>
-      <Link href="/" className="text-sm text-brand-5 hover:underline">
-        ← All work
-      </Link>
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-bold tracking-tight">{work.title}</h1>
-          <Status {...workStatus(work)} />
-        </div>
+    // One screen on a desktop: only the two panels scroll, and only if they must.
+    <div className="flex min-h-full flex-col gap-4 p-[24px] lg:h-full lg:min-h-0">
+      <header className="flex shrink-0 animate-in flex-wrap items-center gap-3 duration-500 fade-in slide-in-from-top-2">
+        <Button asChild variant="outline" size="icon-sm">
+          <Link href="/" aria-label="All work">
+            <ArrowLeft />
+          </Link>
+        </Button>
+        <h1 className="text-2xl font-bold tracking-tight">{work.title}</h1>
+        <Status {...workStatus(work)} />
         <p className="text-sm text-muted-foreground">
-          {work.bossName} gave this to {work.employeeName}
+          {work.bossName} → {work.employeeName}
         </p>
-        {work.status !== 'cancelled' && (
-          <Steps steps={STEPS} current={stepOf(work.status)} />
-        )}
-        <p
-          className={`rounded-lg p-3 text-sm font-semibold text-foreground ${
-            work.myRole === 'boss'
-              ? 'bg-surface-3 ring-1 ring-ocean-cyan/30'
-              : 'bg-surface-2 ring-1 ring-line'
-          }`}
+        <BossTools work={work} post={post} />
+      </header>
+
+      {work.status !== 'cancelled' && <Progress current={stepOf(work.status)} />}
+      <Facts work={work} />
+
+      <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[3fr_2fr] lg:grid-rows-1">
+        <section
+          className={cn(
+            PANEL,
+            'flex min-h-0 animate-in flex-col duration-500 fade-in slide-in-from-left-4',
+          )}
         >
-          {work.myRole === 'boss' && 'ADMIN VIEW: you gave out this work.'}
-          {work.myRole === 'employee' && 'EMPLOYEE VIEW: this work is yours to do.'}
-          {work.myRole === 'admin' && 'READ-ONLY VIEW: you are watching this work.'}
-        </p>
-        <p className="rounded-lg bg-brand-3/10 ring-1 ring-line p-3 text-sm font-medium">
-          {next
-            ? `Your turn: ${next}.`
-            : ['completed', 'cancelled'].includes(work.status)
-              ? 'This work is closed. The record stays available.'
-              : waitingText(work)}
-        </p>
+          <div className={cn(SCROLL, 'space-y-4')}>
+            <div>
+              <h2 className="flex items-center gap-2 text-sm text-muted-foreground">
+                Done means
+                <InfoTip>Dates use {work.timezone} time.</InfoTip>
+              </h2>
+              <p className="text-lg whitespace-pre-wrap">{work.doneMeans}</p>
+            </div>
+            {work.details && (
+              <div>
+                <h2 className="text-sm text-muted-foreground">Details</h2>
+                <p className="whitespace-pre-wrap">{work.details}</p>
+              </div>
+            )}
+            <NextActions key={work.rev} work={work} post={postSafely} />
+          </div>
+        </section>
+
+        <Tabs
+          defaultValue="history"
+          className={cn(
+            PANEL,
+            'min-h-0 animate-in duration-500 fade-in slide-in-from-right-4',
+          )}
+        >
+          <TabsList className="shrink-0">
+            <TabsTrigger value="history">History</TabsTrigger>
+            <TabsTrigger value="signed">Signature</TabsTrigger>
+            {work.agreements.length > 0 && (
+              <TabsTrigger value="updates">Updates</TabsTrigger>
+            )}
+            {work.notices.length > 0 && (
+              <TabsTrigger value="notices">Late notices</TabsTrigger>
+            )}
+          </TabsList>
+          <TabsContent value="history" className={SCROLL}>
+            <History work={work} />
+          </TabsContent>
+          <TabsContent value="signed" className={SCROLL}>
+            <SignedDocument work={work} url={url} />
+          </TabsContent>
+          <TabsContent value="updates" className={SCROLL}>
+            <Updates work={work} />
+          </TabsContent>
+          <TabsContent value="notices" className={SCROLL}>
+            <Notices work={work} />
+          </TabsContent>
+        </Tabs>
       </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>The task</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2 text-sm">
-          {work.details && <p className="whitespace-pre-wrap">{work.details}</p>}
-          <p>
-            <strong>Done means:</strong> {work.doneMeans}
-          </p>
-          <p>
-            <strong>Difficulty:</strong> {DIFFICULTY[work.difficulty]}
-          </p>
-          {work.points && (
-            <p className="rounded-lg bg-brand-5/10 ring-1 ring-brand-5/20 p-3 font-semibold text-brand-5">
-              {work.points.total} appraisal points (base {work.points.base}, adjustment{' '}
-              {work.points.bonus > 0 && '+'}
-              {work.points.bonus}, {POINT_RESULT[work.points.result].label.toLowerCase()})
-            </p>
-          )}
-          {work.neededBy && (
-            <p>
-              <strong>Finish by:</strong> {formatDay(work.neededBy)}
-            </p>
-          )}
-          <p className="text-muted-foreground">Dates use {work.timezone} time.</p>
-        </CardContent>
-      </Card>
-
-      <SignedDocument work={work} url={url} />
-
-      <NextActions key={work.rev} work={work} post={postSafely} />
-      <Updates work={work} />
-      <Notices work={work} />
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            Full history
-            <InfoTip>Everything that happened, in order.</InfoTip>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <ol className="space-y-3 border-l-2 pl-4 text-sm">
-            {work.events.map((e, i) => (
-              <li key={i}>
-                <p className="text-xs text-muted-foreground">{formatDateTime(e.at)}</p>
-                <p>
-                  <strong>{e.byName}</strong> {e.text}
-                </p>
-                {e.comment && (
-                  <p className="mt-1 rounded bg-surface-2 px-3 py-1.5">“{e.comment}”</p>
-                )}
-              </li>
-            ))}
-          </ol>
-        </CardContent>
-      </Card>
-
-      <BossTools work={work} post={post} />
-    </>
+    </div>
   );
 }

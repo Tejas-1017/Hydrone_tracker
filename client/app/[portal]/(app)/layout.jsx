@@ -163,8 +163,11 @@ export default function AppLayout({ children }) {
   }
 
   // A project channel fills the whole area and scrolls its own parts.
-  // Project setup does the same.
-  const isChannel = pathname === '/new' || /^\/projects\/[^/]+$/.test(pathname);
+  // Project setup and a single piece of work do the same.
+  const isChannel =
+    pathname === '/new' ||
+    /^\/projects\/[^/]+$/.test(pathname) ||
+    /^\/work\/(?!new$)[^/]+$/.test(pathname);
 
   return (
     <AuthContext.Provider value={{ user }}>
