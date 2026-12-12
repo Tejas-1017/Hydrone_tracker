@@ -1,0 +1,14 @@
+node_modules/
+.venv/
+__pycache__/
+.pytest_cache/
+dist/
+build/
+release/
+.env
+*.db
+*.db-*
+*.log
+
+.claude/settings.local.json
+*.tsbuildinfo

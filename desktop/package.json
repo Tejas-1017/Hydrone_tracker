@@ -1,0 +1,46 @@
+{
+  "name": "cally",
+  "productName": "Buddy",
+  "version": "1.0.0",
+  "description": "Voice-first personal calendar assistant",
+  "author": "Buddy",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "local.cally.assistant",
+    "productName": "Buddy",
+    "directories": {
+      "output": "../release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "icon.png"
+    ],
+    "extraResources": [
+      {
+        "from": "../backend/dist/cally-backend",
+        "to": "backend"
+      }
+    ],
+    "win": {
+      "icon": "icon.png",
+      "target": "nsis",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "include": "installer.nsh"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  }
+}
