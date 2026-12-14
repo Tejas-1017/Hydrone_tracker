@@ -187,7 +187,7 @@ function Composer({ projectId, onSent }) {
   );
 }
 
-export function Feed({ projectId, canPost, actions }) {
+export function Feed({ projectId, canPost }) {
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
   const scroller = useRef(null);
@@ -260,7 +260,6 @@ export function Feed({ projectId, canPost, actions }) {
         </ul>
       </div>
       <div className="space-y-2 border-t px-6 py-3">
-        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
         {canPost ? (
           <>
             {items && error && <ErrorNote error={error} />}

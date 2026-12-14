@@ -4,28 +4,59 @@ const { db, t, first, withId, withIds } = require('../db');
 const { notify } = require('./notify');
 const zoom = require('./zoom');
 const { HttpError } = require('./http');
-const { DAY_MS, localDate, isTimeZone } = require('./dates');
+const {
+  DAY_MS,
+  DEFAULT_REMINDERS,
+  localDate,
+  isTimeZone,
+  reminderLabel,
+} = require('./dates');
 const clock = require('./clock');
 
-const HOUR_MS = 3600 * 1000;
 const WEEK_MS = 7 * DAY_MS;
+
+const BLOCKED_SCHEMES = ['javascript:', 'data:', 'vbscript:', 'file:', 'blob:'];
+
+/** A pasted link: adds https:// when missing; null when it is not a link at all. */
+function readLink(value, ctx) {
+  const text = /^[a-z][a-z0-9+.-]*:\/\//i.test(value)
+    ? value
+    : `https://${value.replace(/^\/+/, '')}`;
+  let url;
+  try {
+    url = new URL(text);
+  } catch {
+    url = null;
+  }
+  const web = url && ['http:', 'https:'].includes(url.protocol);
+  if (
+    !url ||
+    BLOCKED_SCHEMES.includes(url.protocol) ||
+    (web && !url.hostname.includes('.') && url.hostname !== 'localhost')
+  ) {
+    ctx.addIssue({ code: 'custom', message: 'That does not look like a link' });
+    return z.NEVER;
+  }
+  return text;
+}
 
 const meetingFields = z.strictObject({
   createZoom: z.boolean().default(false),
+  // A meeting with no link, such as one in a room. Buddy schedules these.
+  noLink: z.boolean().default(false),
+  // Minutes before the start to remind everyone; leave out for a day and an hour.
+  reminders: z.array(z.number().int().min(1).max(10080)).min(1).max(8).optional(),
   title: z.string().trim().min(1).max(200),
-  // https only, so a stored link can never run script when clicked.
-  link: z
-    .url({ protocol: /^https$/, error: 'Paste a full link starting with https://' })
-    .max(1000)
-    .optional(),
+  // Any app or website link. Only schemes that could run script are refused.
+  link: z.string().trim().max(1000).transform(readLink).optional(),
   notes: z.string().trim().max(2000).default(''),
   startsAt: z.iso.datetime({ offset: true }),
   timezone: z.string().refine(isTimeZone, 'Unknown time zone'),
-  repeat: z.enum(['none', 'weekly']),
+  repeat: z.enum(['none', 'daily', 'weekly']),
   until: z.iso.date().nullable().default(null),
   attendeeIds: z.array(z.uuid()).min(1, 'Choose at least one person').max(100),
 });
-const meetingSchema = meetingFields.refine((m) => m.createZoom || m.link, {
+const meetingSchema = meetingFields.refine((m) => m.createZoom || m.noLink || m.link, {
   path: ['link'],
   message: 'Paste the meeting link',
 });
@@ -38,8 +69,9 @@ function nextOccurrence(meeting, from) {
   if (meeting.status === 'cancelled') return null;
   const start = meeting.startsAt.getTime();
   if (meeting.repeat === 'none') return start >= from.getTime() ? meeting.startsAt : null;
-  const weeks = Math.max(0, Math.ceil((from.getTime() - start) / WEEK_MS));
-  const next = new Date(start + weeks * WEEK_MS);
+  const step = meeting.repeat === 'daily' ? DAY_MS : WEEK_MS;
+  const steps = Math.max(0, Math.ceil((from.getTime() - start) / step));
+  const next = new Date(start + steps * step);
   if (meeting.until && localDate(next, meeting.timezone) > meeting.until) return null;
   return next;
 }
@@ -52,7 +84,7 @@ function describe(meeting, when) {
     timeStyle: 'short',
     timeZone: meeting.timezone,
   }).format(when);
-  return `${time} (${meeting.timezone})\nJoin: ${meeting.link}`;
+  return `${time} (${meeting.timezone})${meeting.link ? `\nJoin: ${meeting.link}` : ''}`;
 }
 
 async function tellEveryone(meeting, subject, text) {
@@ -71,7 +103,7 @@ async function checkInput(input) {
   const startsAt = new Date(input.startsAt);
   if (startsAt <= clock.now()) throw new HttpError(400, 'Pick a time in the future');
   if (
-    input.repeat === 'weekly' &&
+    input.repeat !== 'none' &&
     input.until &&
     input.until < localDate(startsAt, input.timezone)
   ) {
@@ -80,14 +112,19 @@ async function checkInput(input) {
   return {
     ...input,
     startsAt,
-    until: input.repeat === 'weekly' ? input.until : null,
+    until: input.repeat === 'none' ? null : input.until,
   };
 }
 
-const weekly = (m) => (m.repeat === 'weekly' ? 'Repeats every week.\n' : '');
+const weekly = (m) =>
+  m.repeat === 'none' ? '' : `Repeats every ${m.repeat === 'daily' ? 'day' : 'week'}.\n`;
 
 async function create(organiser, input) {
-  const { createZoom, ...details } = await checkInput(input);
+  const { createZoom, noLink, reminders, ...details } = await checkInput(input);
+  details.link ??= '';
+  details.reminderOffsets = [...new Set(reminders ?? DEFAULT_REMINDERS)].sort(
+    (a, b) => b - a,
+  );
   let zoomMeeting = null;
   if (createZoom) {
     if (!zoom.isConfigured()) throw new HttpError(400, 'Zoom is not connected yet');
@@ -120,7 +157,10 @@ async function create(organiser, input) {
 }
 
 async function update(id, input) {
-  const { createZoom, ...details } = await checkInput(input);
+  const { createZoom, noLink, reminders, ...details } = await checkInput(input);
+  details.link ??= '';
+  // Changing a meeting without naming reminders keeps the ones it has.
+  if (reminders) details.reminderOffsets = [...new Set(reminders)].sort((a, b) => b - a);
   const current = first(
     await db
       .select()
@@ -174,8 +214,11 @@ async function cancel(id) {
 }
 
 /**
- * Job: reminds the organiser and attendees a day before and an hour before.
- * Safe to re-run: each person gets each reminder once per channel.
+ * Job: reminds the organiser and attendees before each meeting, at the times the
+ * meeting asks for (a day and an hour by default). Each reminder has a window:
+ * the reminder for 60 minutes covers the last hour, the one for 15 covers the
+ * last quarter hour, and so on. Safe to re-run: each person gets each reminder
+ * once per channel, and a missed run is made up for as soon as the next one runs.
  */
 async function remindDueMeetings() {
   const now = clock.now();
@@ -186,17 +229,26 @@ async function remindDueMeetings() {
   for (const meeting of active) {
     const when = nextOccurrence(meeting, now);
     if (!when) continue;
-    const away = when - now;
-    if (away > DAY_MS) continue;
-    const [kind, lead] =
-      away <= HOUR_MS ? ['1h', 'within 1 hour'] : ['24h', 'within 24 hours'];
-    for (const id of everyone(meeting)) {
-      sent += await notify(
-        id,
-        `Reminder: ${meeting.title} is ${lead}`,
-        describe(meeting, when),
-        { onceKey: `meet:${meeting.id}:${when.toISOString()}:${kind}` },
-      );
+    const awayMinutes = (when - now) / 60_000;
+    const offsets = [...(meeting.reminderOffsets ?? DEFAULT_REMINDERS)].sort(
+      (a, b) => a - b,
+    );
+    let smaller = 0;
+    for (const offset of offsets) {
+      const due = awayMinutes <= offset && awayMinutes > smaller;
+      smaller = offset;
+      if (!due) continue;
+      // The first two keep the names they had before reminders could be chosen.
+      const kind = { 60: '1h', 1440: '24h' }[offset] ?? `${offset}m`;
+      const lead = `in about ${reminderLabel(offset)}`;
+      for (const id of everyone(meeting)) {
+        sent += await notify(
+          id,
+          `Reminder: ${meeting.title} is ${lead}`,
+          `${offset <= 180 ? 'Please join on time.\n' : ''}${describe(meeting, when)}`,
+          { onceKey: `meet:${meeting.id}:${when.toISOString()}:${kind}` },
+        );
+      }
     }
   }
   return sent;

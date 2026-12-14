@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import {
   Award,
   Bell,
+  BellRing,
   CalendarClock,
   Briefcase,
   CircleHelp,
@@ -143,8 +144,14 @@ export function Sidebar() {
         href="/meetings"
         icon={CalendarClock}
         label="Meetings"
-        count={meetingsSoon}
         active={pathname === '/meetings'}
+      />
+      <Item
+        href="/reminders"
+        icon={BellRing}
+        label="Reminders"
+        count={meetingsSoon}
+        active={pathname === '/reminders'}
       />
       <Item href="/points" icon={Award} label="Points" active={pathname === '/points'} />
       <Item

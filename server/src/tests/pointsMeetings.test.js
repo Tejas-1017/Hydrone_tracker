@@ -5,6 +5,8 @@ const { calculatePoints } = require('../services/points');
 const { remindDueMeetings, nextOccurrence } = require('../services/workMeetings');
 const clock = require('../services/clock');
 const { useDb, makeUser } = require('./helpers');
+const { eq } = require('drizzle-orm');
+const { db, t } = require('../db');
 
 useDb();
 const app = createApp();
@@ -92,6 +94,12 @@ describe('appraisal points', () => {
       expect(await board(user)).toMatchObject([{ total: 34, completed: 1, hard: 1 }]);
     }
     expect(await board(otherBoss)).toEqual([]);
+    const colleague = await makeUser(app, 'colleague');
+    expect(await board(colleague)).toEqual([]);
+    // Without the permission, a former boss no longer sees the employee's points.
+    await db.update(t.users).set({ canAssignWork: false }).where(eq(t.users.id, boss.id));
+    expect(await board(boss)).toEqual([]);
+    await db.update(t.users).set({ canAssignWork: true }).where(eq(t.users.id, boss.id));
     expect(await board(boss, '?from=2026-04-01')).toEqual([]);
     expect(await board(boss, '?from=2026-03-01&to=2026-03-31')).toHaveLength(1);
   });
@@ -120,10 +128,10 @@ describe('meetings and messages', () => {
     return { boss, employee, outsider, email, wa, body };
   }
 
-  it('lets only a boss schedule, and only with an https link', async () => {
+  it('lets only a boss schedule, and only with a real link', async () => {
     const { boss, employee, outsider, body } = await setup();
     await employee.agent.post('/api/meetings').send(body).expect(403);
-    for (const link of ['javascript:alert(1)', 'http://zoom.us/j/1', 'zoom']) {
+    for (const link of ['javascript:alert(1)', 'data:text/html,hi', 'zoom']) {
       await boss.agent
         .post('/api/meetings')
         .send({ ...body, link })

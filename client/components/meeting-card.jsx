@@ -26,6 +26,7 @@ export function MeetingCard({ meeting, children }) {
         <span className="flex gap-2">
           {soon && <Status label="Reminder: within 24 hours" tone="warn" />}
           {meeting.repeat === 'weekly' && <Status label="Every week" tone="info" />}
+          {meeting.repeat === 'daily' && <Status label="Every day" tone="info" />}
           {cancelled && <Status label="Cancelled" />}
         </span>
       </div>
@@ -40,7 +41,7 @@ export function MeetingCard({ meeting, children }) {
       </p>
       {meeting.notes && <p className="text-sm whitespace-pre-wrap">{meeting.notes}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        {meeting.nextAt && (
+        {meeting.nextAt && meeting.link && (
           <Button asChild size="sm">
             <a href={meeting.link} target="_blank" rel="noopener noreferrer">
               <Video /> Join meeting

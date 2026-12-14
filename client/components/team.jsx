@@ -9,7 +9,6 @@ import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -54,10 +53,6 @@ export function Team({ project, members, isLead, onChange }) {
     <Card>
       <CardHeader>
         <CardTitle>People on this project</CardTitle>
-        <CardDescription>
-          {members.length} {members.length === 1 ? 'person' : 'people'}
-          {editable && !isDraft ? `. ${RESIGN}` : ''}
-        </CardDescription>
         {editable && (
           <CardAction>
             <Button
@@ -119,9 +114,9 @@ export function Team({ project, members, isLead, onChange }) {
             return (
               <li
                 key={m.userId}
-                className="flex items-center gap-3 rounded-2xl border border-line bg-surface-2 p-3 transition-colors hover:border-brand-4/30 hover:bg-surface-3"
+                className="flex items-center gap-3 rounded-xl border border-line bg-surface-2 px-3 py-2 transition-colors hover:border-brand-4/30 hover:bg-surface-3"
               >
-                <Avatar name={m.name} className="size-11" />
+                <Avatar name={m.name} className="size-9" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="truncate text-[15px] font-semibold">{m.name}</p>
@@ -131,12 +126,11 @@ export function Team({ project, members, isLead, onChange }) {
                     />
                     {m.mustSign && <Status label="Must sign" tone="warn" />}
                   </div>
-                  <p className="mt-0.5 truncate text-sm text-brand-6">
-                    {teamLine(m) && (
-                      <span className="font-semibold text-brand-5">{teamLine(m)} · </span>
-                    )}
-                    {ROLES[m.projectRole].help}
-                  </p>
+                  {teamLine(m) && (
+                    <p className="truncate text-xs font-semibold text-brand-5">
+                      {teamLine(m)}
+                    </p>
+                  )}
                 </div>
                 {editable &&
                   (isDraft ? (

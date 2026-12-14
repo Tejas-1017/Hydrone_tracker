@@ -22,6 +22,20 @@
       "when": 1796302990566,
       "tag": "0002_employee_teams",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796840572008,
+      "tag": "0003_meeting_daily",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797151873563,
+      "tag": "0004_meeting_reminders",
+      "breakpoints": true
     }
   ]
 }

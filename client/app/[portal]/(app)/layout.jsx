@@ -6,11 +6,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Menu } from 'lucide-react';
 import { LogoMark } from '@/components/brand/logo';
+import { BuddyProvider } from '@/components/buddy';
 import { Clock } from '@/components/clock';
 import { ChangePassword } from '@/components/change-password';
 import { BrandLoader } from '@/components/brand/loader';
 import { SectionMark } from '@/components/section-mark';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { MeetingReminders } from '@/components/meeting-reminders';
 import { Reminders } from '@/components/reminders';
 import { Loading } from '@/components/shared';
 import { Sidebar } from '@/components/sidebar';
@@ -25,6 +27,10 @@ import { cn } from '@/lib/utils';
 // Moving between pages reuses data this fresh instead of loading it again.
 const CORE_FRESH_MS = 20_000;
 const EXTRAS_FRESH_MS = 90_000;
+
+/** Buddy is only for people who may schedule meetings. */
+const BuddyWrap = ({ enabled, children }) =>
+  enabled ? <BuddyProvider>{children}</BuddyProvider> : children;
 
 export default function AppLayout({ children }) {
   const router = usePortalRouter();
@@ -182,48 +188,51 @@ export default function AppLayout({ children }) {
         }}
       >
         <Reminders />
-        <div className="backdrop relative flex h-dvh overflow-hidden">
-          <div
-            className={cn(
-              'fixed inset-y-0 left-0 z-40 w-[256px] shrink-0 md:static md:block',
-              menuOpen ? 'block' : 'hidden',
-            )}
-          >
-            <Sidebar />
-          </div>
-          {menuOpen && (
-            <button
-              type="button"
-              aria-label="Close menu"
-              className="fixed inset-0 z-30 bg-black/70 backdrop-blur-sm md:hidden"
-              onClick={() => setMenuPath(null)}
-            />
-          )}
-          <div className="relative flex min-w-0 flex-1 flex-col">
-            {/* A slim bar that is on every page: menu button on phones, theme switch always. */}
-            <div className="relative flex h-14 shrink-0 items-center gap-3 border-b border-line bg-sidebar/70 px-[24px] backdrop-blur-xl">
-              <Button
-                variant="outline"
-                size="sm"
-                className="md:hidden"
-                onClick={() => setMenuPath(pathname)}
-              >
-                <Menu /> Menu
-              </Button>
-              <LogoMark className="size-7 md:hidden" />
-              <Clock />
-              <SectionMark admin={portal === 'boss'} className="max-md:hidden" />
-              <ThemeToggle className="ml-auto" />
-            </div>
-            <main key={pathname} className="min-h-0 flex-1 overflow-y-auto">
-              {isChannel ? (
-                children
-              ) : (
-                <div className="stagger w-full space-y-4 p-[24px]">{children}</div>
+        <MeetingReminders />
+        <BuddyWrap enabled={user.globalRole === 'admin' || Boolean(user.canAssignWork)}>
+          <div className="backdrop relative flex h-dvh overflow-hidden">
+            <div
+              className={cn(
+                'fixed inset-y-0 left-0 z-40 w-[256px] shrink-0 md:static md:block',
+                menuOpen ? 'block' : 'hidden',
               )}
-            </main>
+            >
+              <Sidebar />
+            </div>
+            {menuOpen && (
+              <button
+                type="button"
+                aria-label="Close menu"
+                className="fixed inset-0 z-30 bg-black/70 backdrop-blur-sm md:hidden"
+                onClick={() => setMenuPath(null)}
+              />
+            )}
+            <div className="relative flex min-w-0 flex-1 flex-col">
+              {/* A slim bar that is on every page: menu button on phones, theme switch always. */}
+              <div className="relative flex h-14 shrink-0 items-center gap-3 border-b border-line bg-sidebar/70 px-[24px] backdrop-blur-xl">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="md:hidden"
+                  onClick={() => setMenuPath(pathname)}
+                >
+                  <Menu /> Menu
+                </Button>
+                <LogoMark className="size-7 md:hidden" />
+                <Clock />
+                <SectionMark admin={portal === 'boss'} className="max-md:hidden" />
+                <ThemeToggle className="ml-auto" />
+              </div>
+              <main key={pathname} className="min-h-0 flex-1 overflow-y-auto">
+                {isChannel ? (
+                  children
+                ) : (
+                  <div className="stagger w-full space-y-4 p-[24px]">{children}</div>
+                )}
+              </main>
+            </div>
           </div>
-        </div>
+        </BuddyWrap>
       </WorkspaceContext.Provider>
     </AuthContext.Provider>
   );

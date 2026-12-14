@@ -190,13 +190,13 @@ export function DatePicker({
         </PopoverTrigger>
       </div>
 
-      <PopoverContent className="w-[336px] p-4" onKeyDown={onKeyDown}>
+      <PopoverContent className="w-[256px] p-3" onKeyDown={onKeyDown}>
         {/* Header */}
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-2 flex items-center justify-between">
           <button
             type="button"
             onClick={() => setMode((m) => (m === 'days' ? 'months' : 'days'))}
-            className="rounded-lg px-2.5 py-1.5 text-[15px] font-semibold transition hover:bg-hover"
+            className="rounded-lg px-2 py-1 text-sm font-semibold transition hover:bg-hover"
           >
             {MONTHS[view.getMonth()]} {view.getFullYear()}
             <span className="ml-1.5 text-brand-5">{mode === 'days' ? '▾' : '▴'}</span>
@@ -210,9 +210,9 @@ export function DatePicker({
                   ? go(-1)
                   : setView((v) => new Date(v.getFullYear() - 1, v.getMonth(), 1))
               }
-              className="grid size-9 place-items-center rounded-lg text-brand-6 transition hover:bg-hover hover:text-foreground active:scale-90"
+              className="grid size-7 place-items-center rounded-lg text-brand-6 transition hover:bg-hover hover:text-foreground active:scale-90"
             >
-              <ChevronLeft className="size-5" />
+              <ChevronLeft className="size-4" />
             </button>
             <button
               type="button"
@@ -222,15 +222,15 @@ export function DatePicker({
                   ? go(1)
                   : setView((v) => new Date(v.getFullYear() + 1, v.getMonth(), 1))
               }
-              className="grid size-9 place-items-center rounded-lg text-brand-6 transition hover:bg-hover hover:text-foreground active:scale-90"
+              className="grid size-7 place-items-center rounded-lg text-brand-6 transition hover:bg-hover hover:text-foreground active:scale-90"
             >
-              <ChevronRight className="size-5" />
+              <ChevronRight className="size-4" />
             </button>
           </div>
         </div>
 
         {mode === 'months' ? (
-          <div className="grid grid-cols-3 gap-2 animate-in duration-200 fade-in zoom-in-95">
+          <div className="grid grid-cols-3 gap-1.5 animate-in duration-200 fade-in zoom-in-95">
             {MONTHS.map((name, i) => {
               const current = i === view.getMonth();
               return (
@@ -242,7 +242,7 @@ export function DatePicker({
                     setMode('days');
                   }}
                   className={cn(
-                    'h-11 rounded-xl text-sm font-medium transition hover:bg-hover',
+                    'h-9 rounded-lg text-sm font-medium transition hover:bg-hover',
                     current && 'bg-ocean-cyan font-bold text-primary-foreground',
                   )}
                 >
@@ -253,11 +253,11 @@ export function DatePicker({
           </div>
         ) : (
           <>
-            <div className="mb-1 grid grid-cols-7 text-center">
+            <div className="mb-0.5 grid grid-cols-7 text-center">
               {WEEKDAYS.map((d) => (
                 <span
                   key={d}
-                  className="py-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                  className="py-1 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase"
                 >
                   {d}
                 </span>
@@ -268,7 +268,7 @@ export function DatePicker({
               ref={gridRef}
               role="grid"
               className={cn(
-                'grid grid-cols-7 gap-y-1 animate-in duration-300 fade-in',
+                'grid grid-cols-7 gap-y-0.5 animate-in duration-300 fade-in',
                 dir > 0 ? 'slide-in-from-right-3' : 'slide-in-from-left-3',
               )}
             >
@@ -291,8 +291,8 @@ export function DatePicker({
                     onClick={() => pick(d)}
                     onFocus={() => setCursor(d)}
                     className={cn(
-                      'mx-auto grid size-10 place-items-center rounded-xl text-sm font-medium transition-all duration-150 outline-none',
-                      'hover:scale-110 hover:bg-hover focus-visible:ring-2 focus-visible:ring-brand-5',
+                      'mx-auto grid size-8 place-items-center rounded-lg text-xs font-medium transition-all duration-150 outline-none',
+                      'hover:bg-hover focus-visible:ring-2 focus-visible:ring-brand-5',
                       outside && 'text-brand-6/45',
                       isToday && !selected && 'text-brand-5 ring-1 ring-brand-5/60',
                       selected &&
@@ -311,16 +311,16 @@ export function DatePicker({
 
         {/* Time */}
         {withTime && (
-          <div className="mt-3 flex items-center gap-2 border-t border-line pt-3">
+          <div className="mt-2 flex items-center gap-1.5 border-t border-line pt-2">
             <Clock className="size-[18px] text-brand-4" />
             <Select
               value={pad(parsed?.hour ?? 9)}
               onValueChange={(h) => write(parsed?.date ?? view, +h)}
             >
-              <SelectTrigger className="h-9 w-[76px]" aria-label="Hour">
+              <SelectTrigger className="h-8 w-[68px]" aria-label="Hour">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="max-h-56">
+              <SelectContent className="max-h-44">
                 {HOURS.map((h) => (
                   <SelectItem key={h} value={h}>
                     {h}
@@ -333,10 +333,10 @@ export function DatePicker({
               value={pad(parsed?.minute ?? 0)}
               onValueChange={(m) => write(parsed?.date ?? view, parsed?.hour ?? 9, +m)}
             >
-              <SelectTrigger className="h-9 w-[76px]" aria-label="Minute">
+              <SelectTrigger className="h-8 w-[68px]" aria-label="Minute">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="max-h-56">
+              <SelectContent className="max-h-44">
                 {minuteChoices(parsed?.minute ?? 0).map((m) => (
                   <SelectItem key={m} value={m}>
                     {m}
@@ -349,7 +349,7 @@ export function DatePicker({
         )}
 
         {/* Footer */}
-        <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
+        <div className="mt-2 flex items-center justify-between border-t border-line pt-2">
           <button
             type="button"
             disabled={disabled(today)}
@@ -357,7 +357,7 @@ export function DatePicker({
               pick(today);
               if (withTime) setView(today);
             }}
-            className="rounded-lg px-2.5 py-1.5 text-sm font-semibold text-brand-5 transition hover:bg-brand-3/20 disabled:pointer-events-none disabled:opacity-40"
+            className="rounded-lg px-2 py-1 text-xs font-semibold text-brand-5 transition hover:bg-brand-3/20 disabled:pointer-events-none disabled:opacity-40"
           >
             Today
           </button>
@@ -365,7 +365,7 @@ export function DatePicker({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-lg bg-ocean-cyan px-4 py-1.5 text-sm font-semibold text-primary-foreground transition hover:brightness-110 active:scale-95"
+              className="rounded-lg bg-ocean-cyan px-3 py-1 text-xs font-semibold text-primary-foreground transition hover:brightness-110 active:scale-95"
             >
               Done
             </button>
@@ -378,7 +378,7 @@ export function DatePicker({
                   setValue('');
                   setOpen(false);
                 }}
-                className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm text-brand-6 transition hover:bg-hover hover:text-foreground"
+                className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-brand-6 transition hover:bg-hover hover:text-foreground"
               >
                 <X className="size-4" /> Clear
               </button>

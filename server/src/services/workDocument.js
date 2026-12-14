@@ -2,6 +2,7 @@
 // be tested. It is available as soon as the employee signs.
 
 const clock = require('./clock');
+const { TEAMS: TEAM_KEYS } = require('./teams');
 
 /** A calendar date (YYYY-MM-DD) as "8 December 2026". */
 const day = (value) =>
@@ -95,36 +96,114 @@ function taskSheetDocument(records, generatedAt) {
   const blocks = [];
   for (const tasks of people.values()) {
     if (blocks.length) blocks.push(['page', '']);
+    const count = (test) => tasks.filter(test).length;
     blocks.push(
-      ['title', 'Task sheet'],
-      ['strong', `Employee: ${tasks[0].employeeName}`],
-      ['text', `Created: ${moment(generatedAt, tasks[0].timezone)}`],
-      ['text', `Tasks on this sheet: ${tasks.length}`],
+      [
+        'banner',
+        {
+          title: 'Task sheet',
+          name: tasks[0].employeeName,
+          created: `Created ${moment(generatedAt, tasks[0].timezone)}`,
+        },
+      ],
+      [
+        'stats',
+        [
+          [count((r) => !['completed', 'cancelled'].includes(r.status)), 'Open'],
+          [count((r) => r.overdue), 'Overdue'],
+          [count((r) => r.status === 'submitted'), 'Waiting for review'],
+          [count((r) => r.status === 'completed'), 'Completed'],
+        ],
+      ],
     );
     tasks.forEach((r, i) => {
-      blocks.push(
-        ['heading', `${i + 1}. ${r.title}`],
-        ['strong', `Work status: ${statusWords(r)}`],
-        ['strong', `Deadline: ${r.neededBy ? day(r.neededBy) : 'not set'}`],
-        ['text', `Assigned by ${r.bossName} on ${moment(r.events[0].at, r.timezone)}`],
-        ['text', `Done means: ${r.doneMeans}`],
+      const assigned = new Intl.DateTimeFormat('en-GB', {
+        dateStyle: 'long',
+        timeZone: r.timezone,
+      }).format(new Date(r.events[0].at));
+      const updates = (r.updates ?? []).map(
+        (u) => `• ${u.text}  (${moment(u.at, r.timezone)})`,
       );
-      if (r.details) blocks.push(['text', `Details: ${r.details}`]);
-      blocks.push(...updateBlocks(r));
-      if (['submitted', 'completed'].includes(r.status)) {
-        const done = r.events.findLast((e) => e.text.startsWith('submitted'));
-        if (done) blocks.push(['text', `Submitted as: ${done.comment}`]);
-      }
       const signed = r.agreements.find((g) => g.version === r.activeVersion);
       blocks.push(
-        ...(signed
-          ? signedBlocks(r, signed, 'Signature')
-          : [
-              ['heading', 'Signature'],
-              ['text', 'Not signed yet for the task as it stands.'],
-            ]),
+        ['taskStart', `${i + 1}. ${r.title}`],
+        ['pill', statusWords(r), r.overdue ? 'strong' : 'soft'],
+        ['row', r.neededBy ? day(r.neededBy) : 'Not set', 'Deadline'],
+        ['row', `${r.bossName}, ${assigned}`, 'Assigned'],
+        ['row', r.doneMeans, 'Done means'],
       );
+      if (r.details) blocks.push(['row', r.details, 'Details']);
+      const list = updates.join(String.fromCharCode(10)) || 'No updates yet.';
+      blocks.push(['row', list, 'Updates']);
+      if (['submitted', 'completed'].includes(r.status)) {
+        const done = r.events.findLast((e) => e.text.startsWith('submitted'));
+        if (done) blocks.push(['row', done.comment, 'Submitted as']);
+      }
+      if (signed) {
+        blocks.push(
+          [
+            'row',
+            `Date signed: ${moment(signed.signedAt, r.timezone)}\nFinish date: ${day(signed.dueDate)}`,
+            'Signature',
+          ],
+          ['signature', signed],
+          ['small', `Signed by ${r.employeeName}  •  SHA-256 ${signed.hash}`],
+        );
+      } else {
+        blocks.push(['row', 'Not signed yet for the task as it stands.', 'Signature']);
+      }
     });
+  }
+  return blocks;
+}
+
+/** A designed status sheet of the people a boss manages, grouped by team. */
+function employeeSheetDocument(people, teams, generatedAt) {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const stateOf = (e) =>
+    e.temporary ? 'Temporary password' : e.waiting ? 'Invite pending' : 'Active';
+  const blocks = [
+    [
+      'banner',
+      {
+        title: 'Employee sheet',
+        name: `${people.length} ${people.length === 1 ? 'person' : 'people'}`,
+        created: `Created ${moment(generatedAt, zone)}`,
+      },
+    ],
+    [
+      'stats',
+      [
+        [people.length, 'Employees'],
+        [people.filter((e) => stateOf(e) === 'Active').length, 'Active'],
+        [people.filter((e) => stateOf(e) !== 'Active').length, 'Not set up yet'],
+        [new Set(people.map((e) => e.team).filter(Boolean)).size, 'Teams'],
+      ],
+    ],
+  ];
+  for (const [key, name] of teams) {
+    const members = people.filter((e) =>
+      key ? e.team === key : !TEAM_KEYS.includes(e.team),
+    );
+    blocks.push(['teamStart', name, members.length]);
+    if (!members.length) blocks.push(['muted', 'Nobody yet']);
+    for (const e of members) {
+      blocks.push([
+        'person',
+        {
+          name: e.name,
+          designation: e.designation || 'No designation',
+          email: e.email,
+          phone: e.phone || 'No phone',
+          whatsapp: e.whatsappOptedOut
+            ? 'WhatsApp off'
+            : e.whatsappOptIn
+              ? 'WhatsApp on'
+              : 'WhatsApp not agreed',
+          state: stateOf(e),
+        },
+      ]);
+    }
   }
   return blocks;
 }
@@ -175,4 +254,4 @@ function workDocument(record, generatedAt) {
   return blocks;
 }
 
-module.exports = { workDocument, taskSheetDocument, onSheet };
+module.exports = { workDocument, taskSheetDocument, employeeSheetDocument, onSheet };

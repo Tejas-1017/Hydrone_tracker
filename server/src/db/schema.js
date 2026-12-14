@@ -372,6 +372,12 @@ const workMeetings = pgTable(
     timezone: text('timezone').notNull(),
     repeat: text('repeat').notNull().default('none'),
     until: text('until'), // last day, YYYY-MM-DD
+    // Minutes before each start at which everyone is reminded: a day and an hour
+    // unless the boss asked for others.
+    reminderOffsets: integer('reminder_offsets')
+      .array()
+      .notNull()
+      .default(sql`'{1440,60}'::integer[]`),
     status: text('status').notNull().default('active'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -379,7 +385,7 @@ const workMeetings = pgTable(
   (t) => [
     index('work_meetings_organiser_idx').on(t.organiserId),
     index('work_meetings_attendees_idx').using('gin', t.attendeeIds),
-    check('work_meetings_repeat_chk', oneOf(t.repeat, ['none', 'weekly'])),
+    check('work_meetings_repeat_chk', oneOf(t.repeat, ['none', 'daily', 'weekly'])),
     check('work_meetings_status_chk', oneOf(t.status, ['active', 'cancelled'])),
   ],
 );

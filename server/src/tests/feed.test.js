@@ -1,8 +1,8 @@
 const { createApp } = require('../app');
-const { asc } = require('drizzle-orm');
+const { asc, eq } = require('drizzle-orm');
 const { db, t } = require('../db');
 const clock = require('../services/clock');
-const { useDb, makeProject, makeUser } = require('./helpers');
+const { useDb, makeProject, makeUser, patch } = require('./helpers');
 
 useDb();
 const app = createApp();
@@ -25,6 +25,37 @@ describe('project feed', () => {
     await lead.agent.post(`${url}/messages`).send({ text: '   ' }).expect(400);
     const messages = (await feed(lead, url)).filter((i) => i.type === 'message');
     expect(messages.map((m) => [m.actor.name, m.text])).toEqual([['approver', 'Hello']]);
+  });
+
+  it('gives the team a PDF summary of the updates, and outsiders nothing', async () => {
+    const { lead, approver, url } = await setup();
+    const outsider = await makeUser(app, 'outsider');
+    await approver.agent.post(`${url}/messages`).send({ text: 'The rig is ready' });
+    await lead.agent
+      .get(`${url}/updates-summary`)
+      .expect(200)
+      .expect('Content-Type', /pdf/)
+      .expect('Content-Disposition', /updates-summary-.*\.pdf/);
+    await outsider.agent.get(`${url}/updates-summary`).expect(403);
+  });
+
+  it('lets only a boss on the project call a team meeting', async () => {
+    const { lead, member, approver, url } = await setup();
+    await patch(t.users, eq(t.users.id, lead.id), { canAssignWork: true });
+    const outsider = await makeUser(app, 'outsider');
+    const body = {
+      link: 'meet.example.com/abc',
+      startsAt: new Date(clock.now().getTime() + 3600 * 1000).toISOString(),
+      timezone: 'UTC',
+      repeat: 'weekly',
+    };
+    await outsider.agent.post(`${url}/team-meeting`).send(body).expect(403);
+    await approver.agent.post(`${url}/team-meeting`).send(body).expect(403);
+    await member.agent.post(`${url}/team-meeting`).send(body).expect(403);
+    await lead.agent.post(`${url}/team-meeting`).send(body).expect(201);
+    const { meetings } = (await approver.agent.get('/api/meetings').expect(200)).body;
+    expect(meetings).toHaveLength(1);
+    expect(meetings[0].title).toMatch(/team meeting$/);
   });
 
   it('shows signing, task assignment and completion', async () => {

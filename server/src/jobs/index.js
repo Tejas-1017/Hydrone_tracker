@@ -28,6 +28,16 @@ async function runJobs() {
 
 function startJobs() {
   const cron = require('node-cron');
+  // Meeting reminders run every minute so a "15 minutes before" arrives on time;
+  // everything else is fine every five.
+  cron.schedule(
+    '* * * * *',
+    () =>
+      workMeetings
+        .remindDueMeetings()
+        .catch((err) => console.error('Reminders failed:', err.message)),
+    { noOverlap: true },
+  );
   return cron.schedule('*/5 * * * *', runJobs, { noOverlap: true });
 }
 

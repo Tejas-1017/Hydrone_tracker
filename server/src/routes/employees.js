@@ -3,6 +3,8 @@ const { requireAuth } = require('../middleware/auth');
 const { HttpError, parse, objectId } = require('../services/http');
 const employees = require('../services/employees');
 const relayStatus = require('../services/relayStatus');
+const pdf = require('../services/pdf');
+const { TEAMS, TEAM_NAMES } = require('../services/teams');
 
 const router = Router();
 router.use(requireAuth, (req, res, next) => {
@@ -16,6 +18,21 @@ const idOf = (req) => parse(objectId, req.params.id);
 
 router.get('/', async (req, res) => {
   res.json({ employees: await employees.list(req.user) });
+});
+
+// A designed PDF of everyone this person manages, grouped by team, with their status.
+router.get('/sheet', async (req, res) => {
+  const people = await employees.list(req.user);
+  if (!people.length) throw new HttpError(404, 'There are no employees yet');
+  pdf.employeeSheet(
+    res,
+    people,
+    [
+      ...TEAMS.map((key) => [key, TEAM_NAMES[key]]),
+      // Older records without a team still belong on the sheet.
+      ...(people.some((e) => !TEAMS.includes(e.team)) ? [[null, 'No team yet']] : []),
+    ],
+  );
 });
 
 router.get('/whatsapp', async (req, res) => {

@@ -24,4 +24,21 @@ function isTimeZone(timeZone) {
   }
 }
 
-module.exports = { DAY_MS, localDate, daysBetween, isTimeZone };
+const DEFAULT_REMINDERS = [1440, 60]; // a day and an hour before a meeting
+
+/** Minutes before a start, as people say it: "1 day", "2 hours", "15 minutes". */
+function reminderLabel(minutes) {
+  const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+  if (minutes % 1440 === 0) return plural(minutes / 1440, 'day');
+  if (minutes % 60 === 0) return plural(minutes / 60, 'hour');
+  return plural(minutes, 'minute');
+}
+
+module.exports = {
+  DAY_MS,
+  DEFAULT_REMINDERS,
+  localDate,
+  daysBetween,
+  isTimeZone,
+  reminderLabel,
+};

@@ -114,13 +114,20 @@ router.post('/', requireBossPermission, async (req, res) => {
 const send = async (res, saved, user) =>
   res.json({ assignment: (await present([saved], user))[0] });
 
-// A boss sees the people they gave work to; an employee sees only themselves.
+// A boss sees the people they gave work to; an employee sees only themselves,
+// even one who used to give out work.
 router.get('/scores', async (req, res) => {
   const range = parse(
     z.strictObject({ from: z.iso.date().optional(), to: z.iso.date().optional() }),
     req.query,
   );
   const awardedAt = sql`(${t.assignments.points}->>'awardedAt')::timestamptz`;
+  let visible; // an admin sees everyone
+  if (req.user.globalRole !== 'admin') {
+    visible = isBoss(req.user)
+      ? mine(req.user)
+      : eq(t.assignments.employeeId, req.user.id);
+  }
   const records = withIds(
     await db
       .select()
@@ -129,7 +136,7 @@ router.get('/scores', async (req, res) => {
         and(
           eq(t.assignments.status, 'completed'),
           sql`${t.assignments.points} is not null`,
-          req.user.globalRole === 'admin' ? undefined : mine(req.user),
+          visible,
           range.from
             ? sql`${awardedAt} >= ${new Date(`${range.from}T00:00:00Z`)}`
             : undefined,

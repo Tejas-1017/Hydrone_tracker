@@ -65,11 +65,11 @@ async function call(step, method, path, body) {
 }
 
 /**
- * Weekly meetings use Zoom's "recurring, no fixed time" type: one link for every
+ * Repeating meetings use Zoom's "recurring, no fixed time" type: one link for every
  * week, while this app keeps the schedule and sends the reminders.
  */
 function settings({ title, startsAt, timezone, repeat }) {
-  if (repeat === 'weekly') return { topic: title, type: 3 };
+  if (repeat !== 'none') return { topic: title, type: 3 };
   return {
     topic: title,
     type: 2,

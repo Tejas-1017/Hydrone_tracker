@@ -1,8 +1,20 @@
 'use client';
 
+import { Avatar } from '@/components/avatar';
 import { InfoTip } from '@/components/info-tip';
 import { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import {
+  Download,
+  KeyRound,
+  Mail,
+  MessageCircle,
+  Pencil,
+  Phone,
+  Plus,
+  Send,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import {
   Confirm,
@@ -23,7 +35,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { api } from '@/lib/api';
+import { api, fileUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { DESIGNATIONS, TEAMS, teamName } from '@/lib/labels';
@@ -163,6 +175,7 @@ const statusOf = (e) =>
 function EmployeeRow({ employee, onChange, onInvitation }) {
   const [open, setOpen] = useState(false);
   const [setting, setSetting] = useState(false);
+  const [editing, setEditing] = useState(false);
   const action = useAction();
   const base = `/employees/${employee.id}`;
 
@@ -183,40 +196,68 @@ function EmployeeRow({ employee, onChange, onInvitation }) {
       <DialogTrigger asChild>
         <button
           type="button"
-          className="w-full rounded-lg border border-line bg-surface-2 px-3 py-2 text-left transition duration-200 animate-in fade-in slide-in-from-bottom-2 hover:-translate-y-0.5 hover:border-brand-4/50 hover:bg-hover active:scale-[0.98]"
+          className="flex w-full items-center gap-2.5 rounded-xl border border-line bg-surface-2 px-2.5 py-2 text-left transition duration-200 animate-in fade-in hover:border-brand-4/50 hover:bg-hover active:scale-[0.98]"
         >
-          <span className="flex items-center justify-between gap-2">
-            <span className="truncate text-sm font-semibold">{employee.name}</span>
-            <span
-              title={statusOf(employee)}
-              className={cn(
-                'size-2 shrink-0 rounded-full',
-                employee.waiting ? 'bg-brand-6/50' : 'bg-ocean-cyan',
-              )}
-            />
+          <Avatar name={employee.name} className="size-8 rounded-lg text-xs" />
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block truncate text-sm font-semibold">{employee.name}</span>
+            <span className="block truncate text-xs text-brand-5">
+              {employee.designation || 'No designation'}
+            </span>
           </span>
-          <span className="block truncate text-xs text-brand-5">
-            {employee.designation || 'No designation'}
-          </span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {employee.email}
-          </span>
+          <span
+            title={statusOf(employee)}
+            className={cn(
+              'size-2 shrink-0 rounded-full',
+              employee.waiting ? 'bg-brand-6/50' : 'bg-ocean-cyan',
+            )}
+          />
         </button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{employee.name}</DialogTitle>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+        <DialogHeader className="items-center gap-3 text-center">
+          <Avatar name={employee.name} className="size-16 text-xl" />
+          <DialogTitle className="text-xl font-bold">{employee.name}</DialogTitle>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {employee.designation && <Status label={employee.designation} tone="info" />}
+            {teamName(employee.team) && <Status label={teamName(employee.team)} />}
+            <Status
+              label={statusOf(employee)}
+              tone={employee.waiting ? 'warn' : 'good'}
+            />
+          </div>
         </DialogHeader>
-        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <Status label={statusOf(employee)} tone={employee.waiting ? 'warn' : 'good'} />
-          {employee.email} · {employee.phone || 'no phone'} · WhatsApp{' '}
-          {employee.whatsappOptIn ? 'on' : 'off'}
-        </div>
-        <div className="flex flex-wrap gap-2">
+
+        <dl className="divide-y divide-line rounded-xl border border-line bg-surface-2 text-sm">
+          {[
+            [Mail, 'Email', employee.email],
+            [Phone, 'Phone', employee.phone || 'Not added'],
+            [
+              MessageCircle,
+              'WhatsApp',
+              employee.whatsappOptedOut
+                ? 'Turned off by them'
+                : employee.whatsappOptIn
+                  ? 'On'
+                  : 'Off',
+            ],
+          ].map(([Icon, label, value]) => (
+            <div key={label} className="flex items-center gap-3 px-3.5 py-2.5">
+              <Icon className="size-4 shrink-0 text-brand-5" />
+              <dt className="w-20 shrink-0 text-muted-foreground">{label}</dt>
+              <dd className="min-w-0 flex-1 truncate text-right font-medium">{value}</dd>
+            </div>
+          ))}
+        </dl>
+
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => setEditing(!editing)}>
+            <Pencil /> {editing ? 'Close editing' : 'Edit details'}
+          </Button>
           <Confirm
             trigger={
               <Button size="sm" variant="outline" disabled={action.busy}>
-                Send test message
+                <Send /> Test message
               </Button>
             }
             title={`Send a real test message to ${employee.name}?`}
@@ -227,7 +268,7 @@ function EmployeeRow({ employee, onChange, onInvitation }) {
           {employee.waiting && (
             <>
               <Button size="sm" variant="outline" onClick={() => setSetting(!setting)}>
-                {setting ? 'Close password' : 'Set temporary password'}
+                <KeyRound /> {setting ? 'Close password' : 'Temporary password'}
               </Button>
               <Button
                 size="sm"
@@ -242,12 +283,12 @@ function EmployeeRow({ employee, onChange, onInvitation }) {
                   })
                 }
               >
-                New invitation
+                <Mail /> New invitation
               </Button>
               <Confirm
                 trigger={
                   <Button size="sm" variant="outline" disabled={action.busy}>
-                    Remove
+                    <Trash2 /> Remove
                   </Button>
                 }
                 title={`Remove ${employee.name}?`}
@@ -263,6 +304,7 @@ function EmployeeRow({ employee, onChange, onInvitation }) {
             </>
           )}
         </div>
+
         {setting && employee.waiting && (
           <Form
             onSubmit={async (form) => {
@@ -279,19 +321,21 @@ function EmployeeRow({ employee, onChange, onInvitation }) {
             <TemporaryPasswordField required />
           </Form>
         )}
-        <Form
-          onSubmit={async (form) => {
-            await api(base, { method: 'PATCH', body: readDetails(form) });
-            setOpen(false);
-            await onChange();
-          }}
-          submitLabel="Save"
-          success="Saved"
-        >
-          <div className="grid items-start gap-4 sm:grid-cols-2">
-            <DetailFields values={employee} />
-          </div>
-        </Form>
+        {editing && (
+          <Form
+            onSubmit={async (form) => {
+              await api(base, { method: 'PATCH', body: readDetails(form) });
+              setOpen(false);
+              await onChange();
+            }}
+            submitLabel="Save"
+            success="Saved"
+          >
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <DetailFields values={employee} />
+            </div>
+          </Form>
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -354,34 +398,27 @@ function WhatsAppStatus() {
   );
 }
 
-// People added before teams existed, or who signed up themselves.
-const NO_TEAM = ['none', 'No team yet'];
-
 /** One column per team, side by side; people stack downwards and scroll. */
 function TeamTable({ employees, renderRow }) {
-  const membersOf = (key) =>
-    employees.filter((e) => (teamName(e.team) ? e.team : NO_TEAM[0]) === key);
-  const sections = membersOf(NO_TEAM[0]).length ? [...TEAMS, NO_TEAM] : TEAMS;
-
   return (
     <div
-      className="stagger grid min-h-0 flex-1 gap-3"
-      style={{ gridTemplateColumns: `repeat(${sections.length}, minmax(180px, 1fr))` }}
+      className="stagger grid min-h-0 flex-1 gap-4"
+      style={{ gridTemplateColumns: `repeat(${TEAMS.length}, minmax(200px, 1fr))` }}
     >
-      {sections.map(([key, name]) => {
-        const members = membersOf(key);
+      {TEAMS.map(([key, name]) => {
+        const members = employees.filter((e) => e.team === key);
         return (
           <section
             key={key}
-            className="flex min-h-0 flex-col rounded-xl border border-line bg-surface"
+            className="flex min-h-0 flex-col rounded-2xl border border-line bg-surface"
           >
-            <h2 className="flex items-center justify-between border-b border-line px-3 py-2 text-sm font-bold text-ice-1">
+            <h2 className="flex items-center justify-between border-b border-line px-4 py-3 text-base font-bold">
               {name}
-              <span className="rounded-md bg-surface-3 px-1.5 text-xs font-semibold text-muted-foreground">
+              <span className="grid min-w-7 place-items-center rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-primary-foreground">
                 {members.length}
               </span>
             </h2>
-            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
+            <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2.5">
               {members.length === 0 ? (
                 <p className="px-1 py-2 text-xs text-muted-foreground">Nobody yet</p>
               ) : (
@@ -403,23 +440,40 @@ function Directory() {
 
   return (
     <div className="flex h-[calc(100dvh-104px)] flex-col gap-3 overflow-x-auto">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight">
-            Employees
-            <InfoTip>
-              Their email and phone are used for work and meeting messages.
-            </InfoTip>
-          </h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <span className="grid size-14 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/30">
+            <Users className="size-7" />
+          </span>
+          <div>
+            <h1 className="font-heading flex items-center gap-2 text-4xl leading-none font-extrabold tracking-tight">
+              Employees
+              <InfoTip>
+                Their email and phone are used for work and meeting messages.
+              </InfoTip>
+            </h1>
+            <span className="mt-2 block h-1 w-10 rounded-full bg-primary" />
+          </div>
         </div>
-        <Button
-          onClick={() => {
-            setAdding(!adding);
-            setInvitation(null);
-          }}
-        >
-          <Plus /> {adding ? 'Close' : 'Add employee'}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          {data.employees.length > 0 && (
+            <Button asChild size="lg" variant="outline" className="h-12 px-6 text-base">
+              <a href={fileUrl('/employees/sheet')}>
+                <Download /> Download employee sheet
+              </a>
+            </Button>
+          )}
+          <Button
+            size="lg"
+            className="h-12 px-6 text-base"
+            onClick={() => {
+              setAdding(!adding);
+              setInvitation(null);
+            }}
+          >
+            <Plus /> {adding ? 'Close' : 'Add employee'}
+          </Button>
+        </div>
       </div>
       <WhatsAppStatus />
       <Invitation invitation={invitation} />

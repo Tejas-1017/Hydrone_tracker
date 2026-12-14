@@ -6,15 +6,14 @@ import { useParams, useSearchParams } from 'next/navigation';
 import {
   CalendarClock,
   CalendarDays,
-  ClipboardCheck,
+  Check,
   Download,
+  FileDown,
   Flag,
-  Globe,
   Hash,
   Info,
   Pencil,
-  ShieldCheck,
-  UserRound,
+  X,
 } from 'lucide-react';
 import { AssignTask } from '@/components/assign-task';
 import { Feed } from '@/components/feed';
@@ -33,12 +32,13 @@ import {
 import { SignCard, SignatureList } from '@/components/signing';
 import { TaskRow } from '@/components/task-row';
 import { Team } from '@/components/team';
+import { TeamMeeting } from '@/components/team-meeting';
+import { UpcomingMeetings } from '@/components/upcoming-meetings';
 import { Button } from '@/components/ui/button';
 import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -47,7 +47,6 @@ import { api, fileUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
   PROJECT_STATUS,
-  ROLES,
   TASK_STATUS,
   formatDateTime,
   formatDay,
@@ -55,6 +54,9 @@ import {
   meetingStatus,
 } from '@/lib/labels';
 import { useWorkspace } from '@/lib/workspace';
+
+const TAB_STYLE =
+  'rounded-full px-6 text-sm data-active:bg-primary data-active:text-primary-foreground data-active:shadow-md data-active:shadow-primary/30 data-active:ring-0 dark:data-active:bg-primary dark:data-active:text-primary-foreground';
 
 function Agreement({ project, isLead, onChange }) {
   const base = `/projects/${project._id}`;
@@ -74,22 +76,12 @@ function Agreement({ project, isLead, onChange }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>The agreement</CardTitle>
-        <CardDescription className="flex flex-wrap items-center gap-2 pt-1">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-3 px-2.5 py-0.5 text-xs font-medium text-brand-6 ring-1 ring-line">
-            <CalendarDays className="size-3.5 text-brand-5" />
-            Deadline {formatDay(project.deadline)}
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-3 px-2.5 py-0.5 text-xs font-medium text-brand-6 ring-1 ring-line">
-            <Globe className="size-3.5 text-brand-5" />
-            {project.timezone}
-          </span>
-        </CardDescription>
+        <CardTitle>Agreement</CardTitle>
         {isLead && project.status !== 'completed' && (
           <CardAction>
             <Button variant="outline" size="sm" onClick={() => setEditing(!editing)}>
               {!editing && <Pencil />}
-              {editing ? 'Cancel' : isDraft ? 'Edit' : 'Change signed text'}
+              {editing ? 'Cancel' : 'Edit'}
             </Button>
           </CardAction>
         )}
@@ -129,14 +121,14 @@ function Agreement({ project, isLead, onChange }) {
             />
           </Form>
         ) : (
-          <div className="rounded-2xl border-l-4 border-brand-4/70 bg-surface-2 p-4 text-[15px] leading-7 whitespace-pre-wrap text-foreground">
+          <div className="max-h-40 overflow-y-auto rounded-xl border-l-4 border-brand-4/70 bg-surface-2 px-3 py-2.5 text-sm leading-6 whitespace-pre-wrap text-foreground">
             {project.description}
           </div>
         )}
         {project.signedVersions.length > 0 && (
-          <Button asChild variant="outline" className="mt-4">
+          <Button asChild variant="outline" size="sm" className="mt-3">
             <a href={fileUrl(`${base}/pdf`)}>
-              <Download /> Download signed copy (PDF)
+              <Download /> Signed copy (PDF)
             </a>
           </Button>
         )}
@@ -158,11 +150,11 @@ function MeetingList({ projectId, meetings }) {
     <Link
       key={m._id}
       href={`/projects/${projectId}/meetings/${m._id}`}
-      className={`group flex flex-wrap items-center gap-4 rounded-2xl border bg-surface-2 p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-brand-4/40 hover:shadow-md shadow-black/15 ${
+      className={`group flex flex-wrap items-center gap-4 rounded-2xl border bg-surface p-4 transition-all duration-300 hover:-translate-y-0.5 hover:border-brand-4/40 hover:shadow-md shadow-black/15 ${
         m._id === nextId ? 'border-brand-4/50 bg-surface-2' : 'border-line'
       }`}
     >
-      <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-3 text-sm font-bold text-white">
+      <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">
         W{m.weekNumber}
       </span>
       <span className="min-w-0 flex-1">
@@ -183,20 +175,24 @@ function TaskBoard({ projectId, tasks, myRole, done }) {
   const shown = tasks.filter((t) => !mineOnly || t.assigneeId?._id === user.id);
   return (
     <div className="space-y-5">
-      <div className="flex gap-2">
+      <div className="flex w-fit rounded-full border border-line bg-surface p-1">
         {[
           [false, 'Everyone'],
           [true, 'Only mine'],
         ].map(([value, label]) => (
-          <Button
+          <button
             key={label}
-            size="sm"
-            variant={mineOnly === value ? 'default' : 'outline'}
+            type="button"
             aria-pressed={mineOnly === value}
             onClick={() => setMineOnly(value)}
+            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
+              mineOnly === value
+                ? 'bg-primary text-primary-foreground shadow-md shadow-primary/30'
+                : 'text-brand-6 hover:text-foreground'
+            }`}
           >
             {label}
-          </Button>
+          </button>
         ))}
       </div>
       {shown.length === 0 && (
@@ -269,6 +265,9 @@ function Channel() {
   const canAssign = isActive && ['lead', 'member'].includes(myRole);
   const next = meetings.find((m) => m.status === 'scheduled' && !hasStarted(m));
   const hasMeetings = project.signedVersions.length > 0;
+  const isBoss = user.globalRole === 'admin' || user.canAssignWork;
+  const canSchedule =
+    isBoss && status !== 'completed' && ['lead', 'member'].includes(myRole);
 
   const defaultTab = ['draft', 'pending_signatures'].includes(status)
     ? 'about'
@@ -309,88 +308,113 @@ function Channel() {
 
   return (
     <Tabs value={tab} onValueChange={setTab} className="flex h-full flex-col gap-0">
-      <header className="border-b border-line bg-surface/70 px-6 pt-4 pb-3">
-        <div className="flex flex-wrap items-center gap-3.5">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-ocean-cyan/15 ring-1 ring-ocean-cyan/30">
-            <Hash className="size-5 text-ice-1" />
+      <header className="space-y-4 border-b border-line bg-surface/70 px-6 pt-5 pb-4">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/30">
+            <Hash className="size-7" />
           </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-2xl font-bold tracking-tight">{project.title}</h1>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+            <h1 className="font-heading text-3xl leading-none font-extrabold tracking-tight">
+              {project.title}
+            </h1>
+            {status === 'active' && (
+              <span
+                title="Active"
+                aria-label="Active"
+                className="grid size-8 place-items-center rounded-full bg-emerald-500 text-white shadow-md shadow-emerald-500/30"
+              >
+                <Check className="size-5" strokeWidth={3} />
+              </span>
+            )}
+            {status === 'completed' && (
+              <span
+                title="Closed"
+                aria-label="Closed"
+                className="grid size-8 place-items-center rounded-full bg-red-500 text-white shadow-md shadow-red-500/30"
+              >
+                <X className="size-5" strokeWidth={3} />
+              </span>
+            )}
+            {!['active', 'completed'].includes(status) && (
               <Status {...PROJECT_STATUS[status]} />
-            </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <InfoPill icon={myRole ? UserRound : ShieldCheck}>
-                You are the {myRole ? ROLES[myRole].label : 'admin (read only)'}
+            )}
+            <InfoPill icon={CalendarDays}>Due {formatDay(project.deadline)}</InfoPill>
+            {next && (
+              <InfoPill icon={CalendarClock}>
+                Next meeting {formatDateTime(next.scheduledAt)}
               </InfoPill>
-              <InfoPill icon={CalendarDays}>Due {formatDay(project.deadline)}</InfoPill>
-              {next && (
-                <InfoPill icon={CalendarClock}>
-                  Next meeting {formatDateTime(next.scheduledAt)}
-                </InfoPill>
-              )}
-            </div>
+            )}
           </div>
-          <div className="ml-auto">
+          <div className="ml-auto flex flex-wrap items-center gap-3">
+            {isLead && isActive && (
+              <Confirm
+                trigger={
+                  <Button
+                    size="sm"
+                    disabled={action.busy}
+                    className="bg-red-600 text-white hover:bg-red-700"
+                  >
+                    <Flag /> Mark project finished
+                  </Button>
+                }
+                title="Mark this project finished?"
+                description="Future meetings are removed. This cannot be undone."
+                confirmLabel="Finish project"
+                onConfirm={() => post('complete', 'Project finished')}
+              />
+            )}
             {canAssign && (
               <AssignTask projectId={projectId} members={members} onAssigned={reload} />
             )}
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <TabsList>
-            <TabsTrigger value="updates">Updates</TabsTrigger>
-            <TabsTrigger value="tasks">
-              Tasks ({actionItems.filter((t) => t.status !== 'done').length})
+        {notice && (
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-ocean-cyan/30 bg-ocean-cyan/[0.08] p-2.5 pr-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
+              <Info className="size-[18px]" />
+            </span>
+            <span className="min-w-0 flex-1 text-sm font-medium text-foreground">
+              {notice}
+            </span>
+            {mustSign && tab !== 'about' && (
+              <Button size="sm" onClick={() => setTab('about')}>
+                Read and sign
+              </Button>
+            )}
+            {isLead && status === 'draft' && (
+              <Confirm
+                trigger={
+                  <Button size="sm" disabled={action.busy}>
+                    Send for signing
+                  </Button>
+                }
+                title="Send this project for signing?"
+                description="Editing the draft stops here. Any later change means everyone signs again."
+                confirmLabel="Send for signing"
+                onConfirm={() => post('request-signoff', 'Sent for signing')}
+              />
+            )}
+          </div>
+        )}
+
+        <TabsList className="h-12 rounded-full p-1">
+          {[
+            ['updates', 'Updates'],
+            ['tasks', `Tasks (${actionItems.filter((t) => t.status !== 'done').length})`],
+            ...(hasMeetings ? [['meetings', 'Meetings']] : []),
+            ['about', 'About'],
+          ].map(([value, label]) => (
+            <TabsTrigger key={value} value={value} className={TAB_STYLE}>
+              {label}
             </TabsTrigger>
-            {hasMeetings && <TabsTrigger value="meetings">Meetings</TabsTrigger>}
-            <TabsTrigger value="about">About</TabsTrigger>
-          </TabsList>
-          {notice && (
-            <div className="flex min-w-[260px] flex-1 flex-wrap items-center gap-3 rounded-xl border border-ocean-cyan/25 bg-ocean-cyan/[0.07] px-3.5 py-2">
-              <Info className="size-[18px] shrink-0 text-brand-5" />
-              <span className="min-w-0 flex-1 text-sm font-medium text-foreground">
-                {notice}
-              </span>
-              {mustSign && tab !== 'about' && (
-                <Button size="sm" onClick={() => setTab('about')}>
-                  Read and sign
-                </Button>
-              )}
-              {isLead && status === 'draft' && (
-                <Confirm
-                  trigger={
-                    <Button size="sm" disabled={action.busy}>
-                      Send for signing
-                    </Button>
-                  }
-                  title="Send this project for signing?"
-                  description="Editing the draft stops here. Any later change means everyone signs again."
-                  confirmLabel="Send for signing"
-                  onConfirm={() => post('request-signoff', 'Sent for signing')}
-                />
-              )}
-            </div>
-          )}
-        </div>
+          ))}
+        </TabsList>
         <ErrorNote error={error} />
       </header>
 
       <TabsContent value="updates" className="min-h-0 flex-1">
-        <Feed
-          projectId={projectId}
-          canPost={Boolean(myRole)}
-          actions={
-            isActive && next && ['lead', 'member'].includes(myRole) ? (
-              <Button asChild variant="outline" size="sm">
-                <Link href={`${base}/meetings/${next._id}?tab=checkins`}>
-                  <ClipboardCheck /> Week {next.weekNumber} check-in
-                </Link>
-              </Button>
-            ) : null
-          }
-        />
+        <Feed projectId={projectId} canPost={Boolean(myRole)} />
       </TabsContent>
       <TabsContent value="tasks" className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
         <div className="mx-auto max-w-5xl">
@@ -407,32 +431,57 @@ function Channel() {
           value="meetings"
           className="min-h-0 flex-1 overflow-y-auto px-6 py-5"
         >
-          <div className="mx-auto max-w-5xl space-y-3">
-            <MeetingList projectId={projectId} meetings={meetings} />
+          <div className="grid min-h-full gap-4 lg:h-full lg:grid-cols-2">
+            {isBoss ? (
+              <div className="flex min-h-0 flex-col gap-4">
+                {canSchedule && <TeamMeeting projectId={projectId} />}
+                <Button
+                  asChild
+                  size="lg"
+                  className="h-16 w-full shrink-0 rounded-2xl text-lg"
+                >
+                  <a href={fileUrl(`${base}/updates-summary`)}>
+                    <FileDown className="size-6" /> Summarize updates
+                  </a>
+                </Button>
+              </div>
+            ) : (
+              (user.globalRole === 'admin' || user.canAssignWork) && (
+                <UpcomingMeetings members={members} />
+              )
+            )}
+            <section className="min-h-0 space-y-3 overflow-y-auto pr-1">
+              <h2 className="text-lg font-bold">Meeting records</h2>
+              <MeetingList projectId={projectId} meetings={meetings} />
+            </section>
           </div>
         </TabsContent>
       )}
       <TabsContent value="about" className="min-h-0 flex-1 overflow-hidden px-6 py-4">
         <div className="stagger mx-auto flex h-full w-full max-w-[1500px] flex-col gap-4">
-          <Roadmap status={status} />
-          <Facts
-            project={project}
-            members={members}
-            meetings={meetings}
-            hasMeetings={hasMeetings}
-          />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Roadmap status={status} />
+            <Facts
+              project={project}
+              members={members}
+              meetings={meetings}
+              hasMeetings={hasMeetings}
+            />
+          </div>
           <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-2">
-            <div className="min-h-0 space-y-4 overflow-y-auto pr-1">
+            <div className="grid min-h-0 content-start gap-4 overflow-y-auto pr-1 sm:grid-cols-2">
               <Agreement project={project} isLead={isLead} onChange={reload} />
-              {mustSign && (
-                <SignCard
-                  key={project.documentHash}
-                  project={project}
-                  onSigned={reload}
-                />
-              )}
               {status !== 'draft' && (
                 <SignatureList project={project} members={members} />
+              )}
+              {mustSign && (
+                <div className="sm:col-span-2">
+                  <SignCard
+                    key={project.documentHash}
+                    project={project}
+                    onSigned={reload}
+                  />
+                </div>
               )}
             </div>
             <div className="min-h-0 space-y-4 overflow-y-auto pr-1">
@@ -442,31 +491,6 @@ function Channel() {
                 isLead={isLead}
                 onChange={reload}
               />
-              {isLead && isActive && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Flag className="size-5 text-brand-5" /> Finish this project
-                    </CardTitle>
-                    <CardDescription>
-                      Future meetings are removed. This cannot be undone.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <Confirm
-                      trigger={
-                        <Button variant="outline" disabled={action.busy}>
-                          Mark project finished
-                        </Button>
-                      }
-                      title="Mark this project finished?"
-                      description="Future meetings are removed. This cannot be undone."
-                      confirmLabel="Finish project"
-                      onConfirm={() => post('complete', 'Project finished')}
-                    />
-                  </CardContent>
-                </Card>
-              )}
             </div>
           </div>
         </div>
